@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Loader2 } from "lucide-react";
+import { Heart, Loader2, ShoppingCart } from "lucide-react";
 import ProfileAccordion from "./ProfileAccordion";
 
 type Translate = (key: string) => string | undefined;
@@ -22,6 +22,9 @@ interface ProfileFavoritesProps {
   t: Translate;
   onToggle: () => void;
   onRemove: (foodId: string) => void;
+  onAddToCart: (foodId: string) => void;
+  addingFoodId: string | null;
+  isAddingToCart: boolean;
 }
 
 export default function ProfileFavorites({
@@ -32,6 +35,9 @@ export default function ProfileFavorites({
   t,
   onToggle,
   onRemove,
+  onAddToCart,
+  addingFoodId,
+  isAddingToCart,
 }: ProfileFavoritesProps) {
   return (
     <ProfileAccordion
@@ -77,20 +83,38 @@ export default function ProfileFavorites({
                   {item.description}
                 </p>
 
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <span className="font-black text-yellow-500">
                     {item.price} E£
                   </span>
 
-                  <button
-                    onClick={() => onRemove(item.id)}
-                    className="p-2 transition bg-red-100 rounded-full cursor-pointer dark:bg-red-500/10 hover:scale-110"
-                  >
-                    <Heart
-                      size={16}
-                      className="text-red-500 fill-red-500"
-                    />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isAddingToCart}
+                      onClick={() => onAddToCart(item.id)}
+                      className="flex items-center gap-2 px-3 py-2 text-sm font-bold text-gray-900 transition bg-yellow-400 rounded-full cursor-pointer hover:bg-yellow-500 disabled:cursor-not-allowed disabled:opacity-60 dark:text-zinc-950"
+                    >
+                      {addingFoodId === item.id ? (
+                        <Loader2 size={16} className="animate-spin" />
+                      ) : (
+                        <ShoppingCart size={16} />
+                      )}
+                      {t("addToCart") ||
+                        (isArabic ? "إضافة إلى السلة" : "Add to Cart")}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemove(item.id)}
+                      aria-label={
+                        isArabic ? "إزالة من المفضلة" : "Remove from favorites"
+                      }
+                      className="p-2 transition bg-red-100 rounded-full cursor-pointer dark:bg-red-500/10 hover:scale-110"
+                    >
+                      <Heart size={16} className="text-red-500 fill-red-500" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

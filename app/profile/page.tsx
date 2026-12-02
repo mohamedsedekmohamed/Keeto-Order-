@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShoppingBag,
+  ShoppingCart,
   CheckCircle2,
   Truck,
   X,
@@ -34,6 +35,7 @@ import {
   getZoneName,
   type DeliveryZone,
 } from "@/components/Zoneselect";
+import PhoneDetailsPopup from "@/components/UI/PhoneDetailsPopup";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useToken } from "@/context/TokenContext";
 import { getRestaurantId } from "@/context/Restaurantid";
@@ -181,6 +183,11 @@ export default function ProfilePage() {
   const [isUpdateConfirmLoading, setIsUpdateConfirmLoading] = useState(false);
 
   const [favorites, setFavorites] = useState<FavoriteFood[]>([]);
+  const [addingFavoriteId, setAddingFavoriteId] = useState<string | null>(null);
+  const [pendingFavoriteId, setPendingFavoriteId] = useState<string | null>(
+    null,
+  );
+  const [showPhoneDetailsPopup, setShowPhoneDetailsPopup] = useState(false);
   const [isFavLoading, setIsFavLoading] = useState(false);
   const [favLoaded, setFavLoaded] = useState(false);
 
@@ -526,6 +533,80 @@ export default function ProfilePage() {
       setFavorites((prev) => prev.filter((item) => item.id !== foodId));
     } catch (error) {
       toast.error(t("favoriteRemoveFailed") || "حدث خطأ أثناء الإزالة");
+    }
+  };
+
+  const submitFavoriteToCart = async (foodId: string) => {
+    setAddingFavoriteId(foodId);
+    try {
+      await api.post(
+        `/api/user/cart?orderSource=${encodeURIComponent(getOrderSource())}`,
+        {
+          foodId,
+          quantity: 1,
+          variations: [],
+          addons: [],
+          note: "",
+        },
+      );
+      localStorage.setItem(
+        "cart-expiry",
+        String(Date.now() + 60 * 60 * 1000),
+      );
+      toast.success(t("addedToCart") || "Item added to cart successfully!");
+    } catch (error) {
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.error?.message ||
+          error.response?.data?.message
+        : undefined;
+      if (
+        typeof message === "string" &&
+        message
+          .toLowerCase()
+          .includes("phone number or alternative phone number is required")
+      ) {
+        setPendingFavoriteId(foodId);
+        setShowPhoneDetailsPopup(true);
+        toast.error(t("phoneOrAlternatePhoneRequired") || message);
+        return;
+      }
+      toast.error(
+        (typeof message === "string" && message) ||
+          (t("failedToAddToCart") || "Could not add this item to your cart"),
+      );
+    } finally {
+      setAddingFavoriteId(null);
+    }
+  };
+
+  const handleAddFavoriteToCart = async (foodId: string) => {
+    if (addingFavoriteId || showPhoneDetailsPopup) return;
+    if (!token) {
+      toast.error(t("loginFirst") || "Please login first");
+      return;
+    }
+
+    const phoneRegex = /^01\d{9}$/;
+    const hasRequiredPhoneDetails =
+      phoneRegex.test(userData?.phone?.trim() || "") &&
+      phoneRegex.test(userData?.alternatePhone?.trim() || "");
+
+    if (!hasRequiredPhoneDetails) {
+      setPendingFavoriteId(foodId);
+      setShowPhoneDetailsPopup(true);
+      return;
+    }
+
+    await submitFavoriteToCart(foodId);
+  };
+
+  const handlePhoneDetailsSaved = async () => {
+    setShowPhoneDetailsPopup(false);
+    const foodId = pendingFavoriteId;
+    setPendingFavoriteId(null);
+    await refetch();
+    if (foodId) {
+      await submitFavoriteToCart(foodId);
     }
   };
 
@@ -875,9 +956,21 @@ export default function ProfilePage() {
               {t("manageProfile") || "إدارة ملفك الشخصي وعناوينك"}
             </p>
           </div>
-          <button className="p-3 text-gray-500 transition-all bg-white border border-gray-200 dark:bg-zinc-900 dark:border-zinc-800 rounded-2xl hover:border-yellow-400 dark:text-zinc-400">
-            <Settings size={24} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                router.push(`/home/restaurants/${restaurantSlug}/order`)
+              }
+              className="flex items-center gap-2 px-4 py-3 font-bold text-gray-900 transition-all bg-yellow-400 rounded-2xl hover:bg-yellow-500 dark:text-zinc-950"
+            >
+              <ShoppingCart size={20} />
+              <span>{t("view-cart") || (isArabic ? "عرض السلة" : "View Cart")}</span>
+            </button>
+            <button className="p-3 text-gray-500 transition-all bg-white border border-gray-200 dark:bg-zinc-900 dark:border-zinc-800 rounded-2xl hover:border-yellow-400 dark:text-zinc-400">
+              <Settings size={24} />
+            </button>
+          </div>
         </motion.div>
 
         {/* -------------------------------------------
@@ -989,6 +1082,9 @@ export default function ProfilePage() {
             t={t}
             onToggle={() => toggleTab("favorites")}
             onRemove={handleRemoveFavorite}
+            onAddToCart={handleAddFavoriteToCart}
+            addingFoodId={addingFavoriteId}
+            isAddingToCart={addingFavoriteId !== null}
           />
 
           {/* SECTION 4: OFFERS -> Static route button only */}
@@ -1074,6 +1170,13 @@ export default function ProfilePage() {
         }}
         onSubmit={handleCancelOrderSubmit}
       />
+      {showPhoneDetailsPopup && (
+        <PhoneDetailsPopup
+          initialPhone={userData?.phone || ""}
+          initialAlternatePhone={userData?.alternatePhone || ""}
+          onSuccess={handlePhoneDetailsSaved}
+        />
+      )}
     </div>
   );
 }
