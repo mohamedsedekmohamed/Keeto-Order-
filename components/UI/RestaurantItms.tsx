@@ -729,6 +729,7 @@ export default function RestaurantItms({
   const handleAddonToggle = (addonId: string) => {
     if (!token) {
       toast.error(t("loginFirst"));
+      router.push("/auth/sign-in/?callbackSlug=" + restaurantSlug);
       return;
     }
     setSelectedAddons((prev) =>
@@ -885,6 +886,7 @@ export default function RestaurantItms({
   const handleRecommendedAddonToggle = (food: any, addonId: string) => {
     if (!token) {
       toast.error(t("loginFirst"));
+      router.push("/auth/sign-in/?callbackSlug=" + restaurantSlug);
       return;
     }
     setRecommendedSelections((prev) => {
