@@ -693,6 +693,7 @@ export default function RestaurantItms({
   ) => {
     if (!token) {
       toast.error(t("loginFirst"));
+      router.push("/auth/sign-in/?callbackSlug=" + restaurantSlug);
       return;
     }
     const isSelected = (selectedOptions[variation.id] || []).includes(
@@ -850,6 +851,7 @@ export default function RestaurantItms({
   ) => {
     if (!token) {
       toast.error(t("loginFirst"));
+      router.push("/auth/sign-in/?callbackSlug=" + restaurantSlug);
       return;
     }
     setRecommendedSelections((prev) => {
