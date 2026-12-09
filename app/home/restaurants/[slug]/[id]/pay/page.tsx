@@ -742,7 +742,9 @@ export default function Checkout() {
       }
 
       toast.success(t("orderSuccess"));
-      router.push(tenant.mode === "custom" ? `/profile?tab=tracking` : `/profile?tab=tracking&callbackSlug=${restaurantName}`);
+      router.push(
+        `/profile?tab=tracking&callbackSlug=${encodeURIComponent(restaurantName)}`,
+      );
     } catch {
       toast.error(t("orderFailed"));
     }
