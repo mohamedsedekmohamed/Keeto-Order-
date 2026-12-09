@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const MAIN_HOSTS = ["orderfood.keeto.org", "localhost", "127.0.0.1"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostHeader =
     request.headers.get("x-forwarded-host") ||
@@ -17,6 +17,7 @@ export async function middleware(request: NextRequest) {
   const effectiveHost = testHost ? testHost.toLowerCase().split(":")[0].trim() : host;
 
   const isCustomDomain = !!effectiveHost && !MAIN_HOSTS.includes(effectiveHost);
+  let tenantData: { slug: string; id: string; name: string } | null = null;
 
   // Skip static assets and internal paths
   if (
@@ -34,7 +35,6 @@ export async function middleware(request: NextRequest) {
   if (isCustomDomain) {
     // Resolve tenant from cookie cache or backend API
     const cookieKey = `tenant_${effectiveHost.replace(/[^a-z0-9_-]/g, "_")}`;
-    let tenantData: { slug: string; id: string; name: string } | null = null;
 
     const cookieVal = request.cookies.get(cookieKey)?.value;
     if (cookieVal) {
@@ -174,11 +174,16 @@ export async function middleware(request: NextRequest) {
       /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 
     if (!uuidPattern.test(rest)) {
-      let uuid: string | undefined;
+      let uuid: string | undefined =
+        isCustomDomain &&
+        tenantData?.slug === slug &&
+        tenantData.id
+          ? tenantData.id
+          : undefined;
 
       // 1. Cookie Fast Path
       const cookieValue = request.cookies.get("slug-map")?.value;
-      if (cookieValue) {
+      if (!uuid && cookieValue) {
         try {
           const slugMap: Record<string, { id: string; originalName: string }> =
             JSON.parse(cookieValue);
