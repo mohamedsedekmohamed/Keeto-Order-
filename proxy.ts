@@ -134,9 +134,12 @@ export async function proxy(request: NextRequest) {
         );
       }
       if (pathname === "/profile") {
-        return NextResponse.redirect(
-          new URL(`/home/restaurants/${slug}/profile`, request.url)
-        );
+        const profileUrl = request.nextUrl.clone();
+        profileUrl.searchParams.set("callbackSlug", slug);
+
+        if (request.nextUrl.searchParams.get("callbackSlug") !== slug) {
+          return NextResponse.redirect(profileUrl);
+        }
       }
     }
   }
