@@ -95,6 +95,7 @@ export default function FoodVariationOptions({
       {variations.map((variation) => (
         <div
           key={`variation-${variation.id}`}
+          id={`variation-${variation.id}`}
           className="pt-6 border-t border-zinc-100 dark:border-zinc-800/50"
         >
           <div className="flex items-center justify-between mb-4">

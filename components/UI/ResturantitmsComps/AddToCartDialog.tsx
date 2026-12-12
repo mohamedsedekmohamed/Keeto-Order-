@@ -24,7 +24,7 @@ interface AddToCartDialogProps {
   onQuantityChange: (quantity: number) => void;
   onWeightChange: (weight: string) => void;
   onNoteChange: (note: string) => void;
-  onSubmit: () => void;
+  onSubmit: () => Promise<string | void>;
 }
 
 export default function AddToCartDialog({
@@ -47,6 +47,15 @@ export default function AddToCartDialog({
   onSubmit,
 }: AddToCartDialogProps) {
   const imageSrc = item.image?.trim();
+
+  const handleSubmit = async () => {
+    const invalidVariationId = await onSubmit();
+    if (invalidVariationId) {
+      document
+        .getElementById(`variation-${invalidVariationId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-zinc-950/70 backdrop-blur-md transition-all duration-500 animate-in fade-in">
@@ -241,7 +250,7 @@ export default function AddToCartDialog({
           </div>
           <button
             disabled={loading}
-            onClick={onSubmit}
+            onClick={handleSubmit}
             className="w-full bg-yellow-400 hover:bg-yellow-500 disabled:hover:bg-yellow-400 text-zinc-950 disabled:text-zinc-400 font-black text-base py-4 rounded-2xl shadow-xl shadow-yellow-400/10 hover:shadow-yellow-400/20 transition-all duration-300 active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100 flex items-center justify-center gap-2"
           >
             {loading ? (

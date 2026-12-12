@@ -983,7 +983,7 @@ export default function RestaurantItms({
           ? `يرجى اختيار ${minRequired} خيار(ات) على الأقل من "${vName}"`
           : `Please select at least ${minRequired} option(s) for "${vName}"`,
       );
-      return;
+      return invalidVariation.id;
     }
 
     if (
