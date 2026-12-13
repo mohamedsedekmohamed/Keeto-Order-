@@ -65,7 +65,7 @@ export default function FoodAddonOptions({
                 </div>
                 {parseFloat(addon.price) > 0 && (
                   <span className="text-[10px] font-black text-zinc-500 dark:text-zinc-400">
-                    + {addon.price} E£
+                    + {addon.price} {isRtl ? "ج.م" : "EGP"}
                   </span>
                 )}
               </label>
@@ -123,7 +123,7 @@ export default function FoodAddonOptions({
                       : "text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-850"
                   }`}
                 >
-                  + {addon.price} E£
+                  + {addon.price} {isRtl ? "ج.م" : "EGP"}
                 </span>
               )}
             </label>

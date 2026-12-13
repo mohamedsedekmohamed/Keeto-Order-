@@ -66,7 +66,7 @@ interface ProfileApiResponse {
 }
 
 export default function WalletPage() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const params = useParams();
   const searchParams = useSearchParams();
 
@@ -189,7 +189,7 @@ export default function WalletPage() {
                 <h2 className="flex items-center gap-2 mt-2 text-5xl font-black text-white sm:text-6xl">
                   {walletBalance}{" "}
                   <span className="text-sm text-yellow-400 font-bold">
-                    {t("currency") || "E£"}
+                    {t("currency") || (language === "العربية" ? "ج.م" : "EGP")}
                   </span>
                 </h2>
 

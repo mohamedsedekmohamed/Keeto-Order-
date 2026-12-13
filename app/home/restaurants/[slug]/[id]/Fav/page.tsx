@@ -139,7 +139,7 @@ export default function FavoritesPage() {
 
                 <div className="flex items-center justify-between">
                   <span className="font-black text-yellow-500">
-                    {item.price} E£
+                    {item.price} {t("currency") || (isRtl ? "ج.م" : "EGP")}
                   </span>
 
                   <button

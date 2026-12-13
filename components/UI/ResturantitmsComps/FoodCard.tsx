@@ -109,18 +109,18 @@ export default function FoodCard({
             {hasDiscount(item) ? (
               <>
                 <span className="font-bold text-yellow-500">
-                  {item.discountPrice} E£
+                  {item.discountPrice} {isRtl ? "ج.م" : "EGP"}
                 </span>
                 <span className="text-xs text-gray-400 line-through dark:text-zinc-500">
-                  {item.price} E£
+                  {item.price} {isRtl ? "ج.م" : "EGP"}
                 </span>
                 <span className="px-1.5 py-0.5 text-[10px] font-black text-white bg-red-500 rounded-md">
-                  {getDiscountBadge(item)}
+                  {getDiscountBadge(item, isRtl ? "ج.م" : "EGP")}
                 </span>
               </>
             ) : (
               <span className="font-bold text-yellow-500">
-                {item.price} E£
+                {item.price} {isRtl ? "ج.م" : "EGP"}
               </span>
             )}
           </div>

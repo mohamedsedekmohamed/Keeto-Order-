@@ -495,7 +495,7 @@ export default function RestaurantBundles({
                   {savings > 0 && (
                     <div className="absolute top-2.5 end-2.5 px-2.5 py-1 rounded-xl bg-emerald-500 text-white text-xs font-black shadow-md flex items-center gap-1">
                       <span>{t("bundleSavings") || (isRTL ? "وفر" : "Save")}</span>
-                      <span>{savings} E£</span>
+                      <span>{savings} {t("currency")}</span>
                     </div>
                   )}
 
@@ -532,11 +532,11 @@ export default function RestaurantBundles({
                     <div>
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-lg font-black" style={{ color: accent }}>
-                          {bundlePrice} E£
+                          {bundlePrice} {t("currency")}
                         </span>
                         {originalTotal > bundlePrice && (
                           <span className="text-xs line-through text-zinc-400 dark:text-zinc-500">
-                            {originalTotal} E£
+                            {originalTotal} {t("currency")}
                           </span>
                         )}
                       </div>
@@ -612,7 +612,7 @@ export default function RestaurantBundles({
                     </span>
                     {selectedSavings > 0 && (
                       <span className="px-2.5 py-0.5 text-xs font-black rounded-lg bg-emerald-500 text-white">
-                        {isRTL ? `وفر ${selectedSavings} E£` : `Save ${selectedSavings} E£`}
+                        {isRTL ? `وفر ${selectedSavings} ${t("currency")}` : `Save ${selectedSavings} ${t("currency")}`}
                       </span>
                     )}
                   </div>
@@ -720,7 +720,7 @@ export default function RestaurantBundles({
                               {foodPrice > 0 && (
                                 <div className="text-end shrink-0">
                                   <span className="text-xs font-black text-zinc-700 dark:text-zinc-300">
-                                    {foodPrice} E£
+                                    {foodPrice} {t("currency")}
                                   </span>
                                 </div>
                               )}
@@ -846,7 +846,7 @@ export default function RestaurantBundles({
                       <span className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
                         {(selectedBundlePrice * quantity).toFixed(2)}
                       </span>
-                      <span className="text-xs font-bold text-yellow-500">E£</span>
+                      <span className="text-xs font-bold text-yellow-500">{t("currency")}</span>
                     </div>
                   </div>
 

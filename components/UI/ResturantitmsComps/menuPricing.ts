@@ -20,9 +20,9 @@ export const getEffectivePrice = (item: any) => {
   );
 };
 
-export const getDiscountBadge = (item: any) => {
+export const getDiscountBadge = (item: any, currencyLabel = "EGP") => {
   if (!hasDiscount(item)) return null;
   return item.discountType === "percentage"
     ? `-${item.discountValue}%`
-    : `-${item.discountValue} E£`;
+    : `-${item.discountValue} ${currencyLabel}`;
 };

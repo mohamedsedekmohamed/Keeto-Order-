@@ -117,15 +117,15 @@ export default function AddToCartDialog({
                         {item.discountPrice}
                       </span>
                       <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                        E£
+                        {isRtl ? "ج.م" : "EGP"}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs text-zinc-400 line-through dark:text-zinc-500">
-                        {item.price} E£
+                        {item.price} {isRtl ? "ج.م" : "EGP"}
                       </span>
                       <span className="px-1.5 py-0.5 text-[10px] font-black text-white bg-red-500 rounded-md">
-                        {getDiscountBadge(item)}
+                        {getDiscountBadge(item, isRtl ? "ج.م" : "EGP")}
                       </span>
                     </div>
                   </div>
@@ -139,7 +139,7 @@ export default function AddToCartDialog({
                         isRtl ? "mr-1" : "ml-1"
                       }`}
                     >
-                      E£
+                      {isRtl ? "ج.م" : "EGP"}
                     </span>
                   </>
                 )}
@@ -226,7 +226,7 @@ export default function AddToCartDialog({
                     isRtl ? "mr-1" : "ml-1"
                   }`}
                 >
-                  E£
+                  {isRtl ? "ج.م" : "EGP"}
                 </span>
               </div>
             </div>

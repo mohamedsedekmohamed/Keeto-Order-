@@ -1722,11 +1722,11 @@ export default function RestaurantItms({
                               className="text-sm font-bold"
                               style={{ color: firstColor }}
                             >
-                              {finalPrice.toFixed(2)} E£
+                              {finalPrice.toFixed(2)} {t("currency")}
                             </span>
                             {hasDisc && (
                               <span className="text-xs line-through text-zinc-400">
-                                {price.toFixed(2)} E£
+                                {price.toFixed(2)} {t("currency")}
                               </span>
                             )}
                           </div>
@@ -1846,7 +1846,7 @@ export default function RestaurantItms({
                                       calculateRecommendedItemPrice(
                                         food,
                                       ).toFixed(2);
-                                    return `${label} · ${totalPrice} E£`;
+                                    return `${label} · ${totalPrice} ${t("currency")}`;
                                   })()}
                                 </>
                               )}

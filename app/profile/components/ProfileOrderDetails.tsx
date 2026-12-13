@@ -347,7 +347,7 @@ export default function ProfileOrderDetails({
                                 </div>
                                 <span className="text-sm font-black">
                                   {item.basePrice || item.price}{" "}
-                                  {t("currency") || "ج.م"}
+                                  {t("currency") || (isArabic ? "ج.م" : "EGP")}
                                 </span>
                               </div>
 
@@ -384,7 +384,7 @@ export default function ProfileOrderDetails({
                                       </span>
                                       {addon.price && (
                                         <span>
-                                          +{addon.price} {t("currency") || "ج.م"}
+                                          +{addon.price} {t("currency") || (isArabic ? "ج.م" : "EGP")}
                                         </span>
                                       )}
                                     </div>
@@ -408,20 +408,20 @@ export default function ProfileOrderDetails({
                         <span>{t("subtotal") || "المجموع الفرعي"}</span>
                         <span>
                           {selectedOrder.subtotal || selectedOrder.subTotal}{" "}
-                          {t("currency") || "ج.م"}
+                          {t("currency") || (isArabic ? "ج.م" : "EGP")}
                         </span>
                       </div>
 
                       <div className="flex justify-between text-sm text-gray-500">
                         <span>{t("deliveryFee") || "رسوم التوصيل"}</span>
                         <span>
-                          {selectedOrder.deliveryFee} {t("currency") || "ج.م"}
+                          {selectedOrder.deliveryFee} {t("currency") || (isArabic ? "ج.م" : "EGP")}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm text-gray-500">
                         <span>{t("serviceFee") || "رسوم الخدمة"}</span>
                         <span>
-                          {selectedOrder.serviceFee} {t("currency") || "ج.م"}
+                          {selectedOrder.serviceFee} {t("currency") || (isArabic ? "ج.م" : "EGP")}
                         </span>
                       </div>
                       <div className="h-px my-2 bg-gray-100 dark:bg-zinc-800" />
@@ -429,7 +429,7 @@ export default function ProfileOrderDetails({
                         <span>{t("total") || "الإجمالي"}</span>
                         <span className="text-yellow-500">
                           {selectedOrder.totalAmount || selectedOrder.total}{" "}
-                          {t("currency") || "ج.م"}
+                          {t("currency") || (isArabic ? "ج.م" : "EGP")}
                         </span>
                       </div>
                     </div>

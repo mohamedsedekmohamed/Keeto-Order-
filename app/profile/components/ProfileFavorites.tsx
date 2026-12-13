@@ -85,7 +85,7 @@ export default function ProfileFavorites({
 
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-black text-yellow-500">
-                    {item.price} E£
+                    {item.price} {t("currency") || (isArabic ? "ج.م" : "EGP")}
                   </span>
 
                   <div className="flex items-center gap-2">

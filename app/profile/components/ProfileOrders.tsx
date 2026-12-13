@@ -148,7 +148,7 @@ export default function ProfileOrders({
                   </p>
                   <div className="flex items-center justify-between mt-2">
                     <span className="text-sm font-black text-gray-900 dark:text-white">
-                      {order.totalAmount || order.total} {t("currency") || "ج.م"}
+                      {order.totalAmount || order.total} {t("currency") || (isRtl ? "ج.م" : "EGP")}
                     </span>
                     <span className="text-[10px] text-gray-400 flex items-center gap-1">
                       <ShoppingBag size={12} />{" "}

@@ -186,7 +186,7 @@ function AppIconButton({
    ════════════════════════════════════════════════════════════════════ */
 
 export default function RestaurantLinkPage() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const { restaurant, isLoading: restaurantLoading } = useRestaurant();
   const {
     firstColor,
@@ -881,7 +881,7 @@ export default function RestaurantLinkPage() {
                                 >
                                   {item.price}{" "}
                                   <small className="text-[9px] not-italic">
-                                    EGP
+                                    {t("currency") || (language === "العربية" ? "ج.م" : "EGP")}
                                   </small>
                                 </span>
                                 <button
@@ -1002,7 +1002,7 @@ export default function RestaurantLinkPage() {
                 >
                   {selectedItem.price}{" "}
                   <span className="text-xs not-italic font-bold text-gray-400 dark:text-zinc-500">
-                    EGP
+                    {t("currency") || (language === "العربية" ? "ج.م" : "EGP")}
                   </span>
                 </span>
               </div>

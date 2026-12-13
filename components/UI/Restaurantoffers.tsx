@@ -1039,12 +1039,12 @@ export default function RestaurantOffers({
                           {selectedOffer.discountPrice}
                         </span>
                         <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                          E£
+                          {t("currency")}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs text-zinc-400 line-through dark:text-zinc-500">
-                          {selectedOffer.price} E£
+                          {selectedOffer.price} {t("currency")}
                         </span>
                         <span className="px-1.5 py-0.5 text-[10px] font-black text-white bg-red-500 rounded-md">
                           {selectedOffer.discountValue}
@@ -1180,7 +1180,7 @@ export default function RestaurantOffers({
                                 : "text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-850"
                               }`}
                           >
-                            + {addon.price} E£
+                            + {addon.price} {t("currency")}
                           </span>
                         )}
                       </label>
@@ -1232,7 +1232,7 @@ export default function RestaurantOffers({
                     <span
                       className={`text-xs font-bold text-yellow-500 ${lang === "ar" ? "mr-1" : "ml-1"}`}
                     >
-                      E£
+                      {t("currency")}
                     </span>
                   </div>
                 </div>
@@ -1294,7 +1294,7 @@ function OfferCard({
   const badge =
     offer.discountType === "percentage"
       ? `-${offer.discountValue}%`
-      : `-${offer.discountValue} E£`;
+      : `-${offer.discountValue} ${lang === "ar" ? "ج.م" : "EGP"}`;
 
   return (
     <div
@@ -1346,10 +1346,10 @@ function OfferCard({
       {/* Prices */}
       <div className="flex items-baseline gap-2 mt-2">
         <span className="text-lg font-black" style={{ color: accent }}>
-          {offer.discountPrice} E£
+          {offer.discountPrice} {lang === "ar" ? "ج.م" : "EGP"}
         </span>
         <span className="text-sm line-through text-zinc-400 dark:text-zinc-500">
-          {offer.price} E£
+          {offer.price} {lang === "ar" ? "ج.م" : "EGP"}
         </span>
       </div>
 

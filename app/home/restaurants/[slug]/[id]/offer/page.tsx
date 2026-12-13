@@ -164,10 +164,10 @@ const RestaurantOffers = () => {
 
                 <div className="flex items-center gap-3">
                   <span className="text-slate-400 line-through text-sm">
-                    EGP{Number(offer.price).toFixed(2)}
+                    {t("currency") || "EGP"} {Number(offer.price).toFixed(2)}
                   </span>
                   <span className="text-xl font-bold text-yellow-400">
-                    EGP{Number(displayPrice).toFixed(2)}
+                    {t("currency") || "EGP"} {Number(displayPrice).toFixed(2)}
                   </span>
                 </div>
 
