@@ -25,6 +25,9 @@ import { useAppDispatch } from "@/redux/hooks";
 import { clearCartLocal } from "@/redux/cartSlice";
 import { normalizeLang, localizedField, toImageSrc } from "@/lib/Localization";
 import { cancelStoredWeightRequest } from "@/lib/weightRequest";
+import FoodAddonOptions, {
+  type AddonItem,
+} from "./ResturantitmsComps/FoodAddonOptions";
 
 // ─────────────────────────────────────────────
 // Restaurant Offers section
@@ -49,6 +52,7 @@ interface VariationOption {
   price?: number;
   additionalPrice?: number;
   price_mode?: "fixed" | "per_weight" | string;
+  addons?: AddonOption[];
 }
 
 interface Variation {
@@ -67,6 +71,7 @@ interface AddonOption {
   nameAr?: string;
   nameFr?: string;
   price?: number;
+  isRequired?: boolean;
 }
 
 // The discount/offer this product belongs to — used to group products
@@ -325,6 +330,9 @@ export default function RestaurantOffers({
   const [selectedVariationOptions, setSelectedVariationOptions] = useState<
     Record<string, string[]>
   >({});
+  const [selectedOptionAddonIds, setSelectedOptionAddonIds] = useState<
+    Record<string, string[]>
+  >({});
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -390,6 +398,7 @@ export default function RestaurantOffers({
     setSelectedOffer(offer);
     setQuantity(1);
     setSelectedVariationOptions({});
+    setSelectedOptionAddonIds({});
     setSelectedAddonIds([]);
     setNote("");
     setFormError(null);
@@ -407,9 +416,19 @@ export default function RestaurantOffers({
     return (
       total +
       variation.options.reduce((optionTotal, option) => {
-        return selectedIds.includes(option.id)
-          ? optionTotal + (Number(option.additionalPrice ?? option.price) || 0)
-          : optionTotal;
+        if (!selectedIds.includes(option.id)) return optionTotal;
+        const optionAddonsTotal = (selectedOptionAddonIds[option.id] || []).reduce(
+          (addonTotal, addonId) => {
+            const addon = option.addons?.find((item) => item.id === addonId);
+            return addonTotal + (Number(addon?.price) || 0);
+          },
+          0,
+        );
+        return (
+          optionTotal +
+          (Number(option.additionalPrice ?? option.price) || 0) +
+          optionAddonsTotal
+        );
       }, 0)
     );
   }, 0);
@@ -425,6 +444,18 @@ export default function RestaurantOffers({
       }
       // single-select behaves like a radio group
       return { ...prev, [variation.id]: [optionId] };
+    });
+  };
+
+  const toggleOptionAddon = (optionId: string, addonId: string) => {
+    setSelectedOptionAddonIds((prev) => {
+      const selected = prev[optionId] || [];
+      return {
+        ...prev,
+        [optionId]: selected.includes(addonId)
+          ? selected.filter((id) => id !== addonId)
+          : [...selected, addonId],
+      };
     });
   };
 
@@ -499,7 +530,7 @@ export default function RestaurantOffers({
       return;
     }
 
-    const variations = Object.entries(selectedVariationOptions).flatMap(
+    const selectedVariations = Object.entries(selectedVariationOptions).flatMap(
       ([vId, optIds]) =>
         optIds.map((oId) => ({ variationId: vId, optionId: oId })),
     );
@@ -511,14 +542,36 @@ export default function RestaurantOffers({
         name: addon.name,
         price: addon.price ?? 0,
       }));
+    const optionAddons = selectedVariations.flatMap((variation) =>
+      (selectedVariationOptions[variation.variationId] || []).flatMap(
+        (optionId) => {
+          const variationDefinition = variations.find(
+            (item) => item.id === variation.variationId,
+          );
+          const option = variationDefinition?.options.find(
+            (item) => item.id === optionId,
+          );
+        return (option?.addons || [])
+          .filter((addon) =>
+            (selectedOptionAddonIds[optionId] || []).includes(addon.id),
+          )
+          .map((addon) => ({
+            addonId: addon.id,
+            name: addon.name,
+            price: addon.price ?? 0,
+            optionId,
+          }));
+        },
+      ),
+    );
 
     const payload = {
       restaurantId,
       foodId: selectedOffer.id,
       quantity,
       note,
-      variations,
-      addons,
+      variations: selectedVariations,
+      addons: [...addons, ...optionAddons],
       isOffer: true,
       discountPrice: selectedOffer.discountPrice,
       ...fulfillmentData,
@@ -1124,13 +1177,14 @@ export default function RestaurantOffers({
                               onClick={() =>
                                 toggleVariationOption(variation, option.id)
                               }
-                              className={`flex items-center justify-between p-4 border rounded-2xl cursor-pointer transition-all duration-300 ease-out select-none active:scale-[0.99] group ${isSelected
+                              className={`border rounded-2xl cursor-pointer transition-all duration-300 ease-out select-none active:scale-[0.99] group ${isSelected
                                   ? "border-yellow-400 bg-yellow-50/20 dark:bg-yellow-400/5 shadow-md shadow-yellow-400/5 ring-1 ring-yellow-400"
                                   : "border-zinc-100 dark:border-zinc-800/60 bg-zinc-50/30 dark:bg-zinc-900/40 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                                 }`}
                             >
-                              <div className="flex items-center gap-3.5">
-                                <input
+                              <div className="flex items-center justify-between p-4">
+                                <div className="flex items-center gap-3.5">
+                                  <input
                                   type={
                                     variation.multiple ? "checkbox" : "radio"
                                   }
@@ -1138,16 +1192,39 @@ export default function RestaurantOffers({
                                   checked={isSelected}
                                   readOnly
                                   className="w-5 h-5 accent-yellow-400 rounded-full border-zinc-300 dark:border-zinc-700 transition-transform duration-200 group-hover:scale-105"
-                                />
-                                <span
+                                  />
+                                  <span
                                   className={`text-sm transition-all duration-200 ${isSelected
                                       ? "font-black text-zinc-950 dark:text-zinc-50"
                                       : "font-semibold text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-200"
                                     }`}
-                                >
-                                  {localizedField(option, "name", lang)}
-                                </span>
+                                  >
+                                    {localizedField(option, "name", lang)}
+                                  </span>
+                                </div>
                               </div>
+                              {isSelected &&
+                                option.addons &&
+                                option.addons.length > 0 && (
+                                  <div
+                                    className="px-3 pb-3"
+                                    onClick={(event) =>
+                                      event.stopPropagation()
+                                    }
+                                  >
+                                    <FoodAddonOptions
+                                      addons={option.addons as AddonItem[]}
+                                      selectedAddons={
+                                        selectedOptionAddonIds[option.id] || []
+                                      }
+                                      isRtl={lang === "ar"}
+                                      compact
+                                      onToggle={(addonId) =>
+                                        toggleOptionAddon(option.id, addonId)
+                                      }
+                                    />
+                                  </div>
+                                )}
                             </div>
                           );
                         })}

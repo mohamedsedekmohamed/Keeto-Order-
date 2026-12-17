@@ -3,9 +3,9 @@
 export interface AddonItem {
   id: string;
   name: string;
-  nameAr: string;
-  price: string;
-  status: string;
+  nameAr?: string;
+  price: string | number;
+  status?: string;
   category?: {
     id: string;
     name: string;
@@ -60,10 +60,10 @@ export default function FoodAddonOptions({
                         : "font-semibold text-zinc-600 dark:text-zinc-400"
                     }`}
                   >
-                    {isRtl ? addon.nameAr : addon.name}
+                    {isRtl ? addon.nameAr || addon.name : addon.name}
                   </span>
                 </div>
-                {parseFloat(addon.price) > 0 && (
+                {parseFloat(String(addon.price)) > 0 && (
                   <span className="text-[10px] font-black text-zinc-500 dark:text-zinc-400">
                     + {addon.price} {isRtl ? "ج.م" : "EGP"}
                   </span>
@@ -112,10 +112,10 @@ export default function FoodAddonOptions({
                       : "font-semibold text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-200"
                   }`}
                 >
-                  {isRtl ? addon.nameAr : addon.name}
+                  {isRtl ? addon.nameAr || addon.name : addon.name}
                 </span>
               </div>
-              {parseFloat(addon.price) > 0 && (
+              {parseFloat(String(addon.price)) > 0 && (
                 <span
                   className={`text-xs font-black px-2.5 py-1 rounded-xl transition-all duration-300 ${
                     isSelected

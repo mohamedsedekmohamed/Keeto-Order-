@@ -41,6 +41,18 @@ export interface VariationOption {
   additionalPrice: string | number;
   price_mode?: string;
   weight_value?: string | number | null;
+  addons?: Array<{
+    id: string;
+    name: string;
+    nameAr?: string;
+    price: string | number;
+    status?: string;
+    category?: {
+      id: string;
+      name: string;
+      nameAr: string;
+    };
+  }>;
 }
 
 export interface Variation {

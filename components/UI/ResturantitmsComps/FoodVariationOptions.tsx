@@ -4,23 +4,30 @@ import type {
   Variation,
   VariationOption,
 } from "@/context/RestaurantContext";
+import FoodAddonOptions, {
+  type AddonItem,
+} from "./FoodAddonOptions";
 
 interface FoodVariationOptionsProps {
   variations: Variation[];
   selectedOptions: Record<string, string[]>;
+  selectedOptionAddonIds?: Record<string, string[]>;
   isRtl: boolean;
   compact?: boolean;
   groupId?: string;
   onSelect: (variation: Variation, option: VariationOption) => void;
+  onToggleOptionAddon?: (optionId: string, addonId: string) => void;
 }
 
 export default function FoodVariationOptions({
   variations,
   selectedOptions,
+  selectedOptionAddonIds = {},
   isRtl,
   compact = false,
   groupId = "",
   onSelect,
+  onToggleOptionAddon,
 }: FoodVariationOptionsProps) {
   if (compact) {
     return (
@@ -146,7 +153,7 @@ export default function FoodVariationOptions({
                   <div
                     key={`option-${option.id}`}
                     onClick={() => !isAtMax && onSelect(variation, option)}
-                    className={`flex items-center justify-between p-4 border rounded-2xl transition-all duration-300 ease-out select-none group ${
+                    className={`border rounded-2xl transition-all duration-300 ease-out select-none group ${
                       isAtMax
                         ? "cursor-not-allowed opacity-40 border-zinc-100 dark:border-zinc-800/60 bg-zinc-50/30 dark:bg-zinc-900/40"
                         : isSelected
@@ -154,28 +161,51 @@ export default function FoodVariationOptions({
                           : "cursor-pointer active:scale-[0.99] border-zinc-100 dark:border-zinc-800/60 bg-zinc-50/30 dark:bg-zinc-900/40 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-3.5">
-                      <input
-                        type={
-                          variation.selectionType === "single"
-                            ? "radio"
-                            : "checkbox"
-                        }
-                        name={variation.name}
-                        checked={isSelected}
-                        readOnly
-                        className="w-5 h-5 accent-yellow-400 rounded-full border-zinc-300 dark:border-zinc-700 transition-transform duration-200 group-hover:scale-105"
-                      />
-                      <span
-                        className={`text-sm transition-all duration-200 ${
-                          isSelected
-                            ? "font-black text-zinc-950 dark:text-zinc-50"
-                            : "font-semibold text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-200"
-                        }`}
-                      >
-                        {isRtl ? option.nameAr : option.name}
-                      </span>
+                    <div className="flex items-center justify-between p-4">
+                      <div className="flex items-center gap-3.5">
+                        <input
+                          type={
+                            variation.selectionType === "single"
+                              ? "radio"
+                              : "checkbox"
+                          }
+                          name={variation.name}
+                          checked={isSelected}
+                          readOnly
+                          className="w-5 h-5 accent-yellow-400 rounded-full border-zinc-300 dark:border-zinc-700 transition-transform duration-200 group-hover:scale-105"
+                        />
+                        <span
+                          className={`text-sm transition-all duration-200 ${
+                            isSelected
+                              ? "font-black text-zinc-950 dark:text-zinc-50"
+                              : "font-semibold text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-200"
+                          }`}
+                        >
+                          {isRtl ? option.nameAr : option.name}
+                        </span>
+                      </div>
                     </div>
+                    {isSelected &&
+                      option.addons &&
+                      option.addons.length > 0 &&
+                      onToggleOptionAddon && (
+                        <div
+                          className="px-3 pb-3"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <FoodAddonOptions
+                            addons={option.addons as AddonItem[]}
+                            selectedAddons={
+                              selectedOptionAddonIds[option.id] || []
+                            }
+                            isRtl={isRtl}
+                            compact
+                            onToggle={(addonId) =>
+                              onToggleOptionAddon(option.id, addonId)
+                            }
+                          />
+                        </div>
+                      )}
                   </div>
                 );
               })}

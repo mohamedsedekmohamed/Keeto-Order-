@@ -11,6 +11,7 @@ interface AddToCartDialogProps {
   item: MenuItem & { addons?: AddonItem[] };
   isRtl: boolean;
   selectedOptions: Record<string, string[]>;
+  selectedOptionAddonIds?: Record<string, string[]>;
   selectedAddons: string[];
   quantity: number;
   weight: string;
@@ -20,6 +21,7 @@ interface AddToCartDialogProps {
   addToCartLabel: string;
   onClose: () => void;
   onSelectVariation: (variation: Variation, option: VariationOption) => void;
+  onToggleOptionAddon?: (optionId: string, addonId: string) => void;
   onToggleAddon: (addonId: string) => void;
   onQuantityChange: (quantity: number) => void;
   onWeightChange: (weight: string) => void;
@@ -31,6 +33,7 @@ export default function AddToCartDialog({
   item,
   isRtl,
   selectedOptions,
+  selectedOptionAddonIds = {},
   selectedAddons,
   quantity,
   weight,
@@ -40,6 +43,7 @@ export default function AddToCartDialog({
   addToCartLabel,
   onClose,
   onSelectVariation,
+  onToggleOptionAddon,
   onToggleAddon,
   onQuantityChange,
   onWeightChange,
@@ -161,8 +165,10 @@ export default function AddToCartDialog({
             <FoodVariationOptions
               variations={item.variations}
               selectedOptions={selectedOptions}
+              selectedOptionAddonIds={selectedOptionAddonIds}
               isRtl={isRtl}
               onSelect={onSelectVariation}
+              onToggleOptionAddon={onToggleOptionAddon}
             />
           )}
 

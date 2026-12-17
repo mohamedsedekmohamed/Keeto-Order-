@@ -195,6 +195,9 @@ export default function RestaurantItms({
     Record<string, string[]>
   >({});
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+  const [selectedOptionAddonIds, setSelectedOptionAddonIds] = useState<
+    Record<string, string[]>
+  >({});
   const [note, setNote] = useState("");
 
   const [showConflictDialog, setShowConflictDialog] = useState(false);
@@ -614,6 +617,7 @@ export default function RestaurantItms({
     setQuantity(1);
     let initialWeight = "";
     setSelectedAddons([]);
+    setSelectedOptionAddonIds({});
     setNote("");
     const init: Record<string, string[]> = {};
     (item.variations || []).forEach((v) => {
@@ -739,6 +743,23 @@ export default function RestaurantItms({
     );
   };
 
+  const handleOptionAddonToggle = (optionId: string, addonId: string) => {
+    if (!token) {
+      toast.error(t("loginFirst"));
+      router.push("/auth/sign-in/?callbackSlug=" + restaurantSlug);
+      return;
+    }
+    setSelectedOptionAddonIds((prev) => {
+      const selected = prev[optionId] || [];
+      return {
+        ...prev,
+        [optionId]: selected.includes(addonId)
+          ? selected.filter((id) => id !== addonId)
+          : [...selected, addonId],
+      };
+    });
+  };
+
   // ── Discount helpers ────────────────────────────────────────────
   // hasDiscount / getEffectivePrice / getDiscountBadge now live in
   // ./menuPricing so FoodCard and the modals below all price an item
@@ -754,12 +775,19 @@ export default function RestaurantItms({
       const v = selectedItem.variations?.find((x: any) => x.id === vId);
       if (v)
         optIds.forEach((oId) => {
-          const o = v.options.find((x: any) => x.id === oId);
+          const o = v.options.find((x: VariationOption) => x.id === oId);
           if (o) {
             const optionPrice = Number(o.additionalPrice) || 0;
             total +=
               optionPrice *
               (o.price_mode === "per_weight" ? weightMultiplier : 1);
+            (selectedOptionAddonIds[o.id] || []).forEach((addonId) => {
+              const addon = o.addons?.find(
+                (item: NonNullable<VariationOption["addons"]>[number]) =>
+                  item.id === addonId,
+              );
+              if (addon) total += Number(addon.price) || 0;
+            });
           }
         });
     });
@@ -767,7 +795,7 @@ export default function RestaurantItms({
     if (Array.isArray(selectedItem.addons)) {
       selectedItem.addons.forEach((addon: AddonItem) => {
         if (selectedAddons.includes(addon.id)) {
-          total += parseFloat(addon.price || "0");
+          total += parseFloat(String(addon.price || "0"));
         }
       });
     }
@@ -941,7 +969,7 @@ export default function RestaurantItms({
     if (Array.isArray(food.addons)) {
       food.addons.forEach((addon: AddonItem) => {
         if (sel.selectedAddons.includes(addon.id)) {
-          total += parseFloat(addon.price || "0");
+          total += parseFloat(String(addon.price || "0"));
         }
       });
     }
@@ -1095,13 +1123,40 @@ export default function RestaurantItms({
         name: addon.name,
         price: addon.price,
       }));
+    const optionAddons = Object.entries(selectedOptions).flatMap(
+      ([vId, optIds]) => {
+        const variation = selectedItem.variations?.find(
+          (item: Variation) => item.id === vId,
+        );
+        return optIds.flatMap((oId) => {
+          const option = (variation?.options as
+            | VariationOption[]
+            | undefined)?.find(
+            (item: VariationOption) => item.id === oId,
+          );
+          return (option?.addons || [])
+            .filter(
+              (addon: NonNullable<VariationOption["addons"]>[number]) =>
+              (selectedOptionAddonIds[oId] || []).includes(addon.id),
+            )
+            .map(
+              (addon: NonNullable<VariationOption["addons"]>[number]) => ({
+              addonId: addon.id,
+              name: addon.name,
+              price: addon.price,
+              optionId: oId,
+              }),
+            );
+        });
+      },
+    );
 
     // addressId / branchId are sent inside the cart body itself.
     const payload = {
       foodId: selectedItem.id,
       quantity,
       variations,
-      addons,
+      addons: [...addons, ...optionAddons],
       note,
       ...(selectedItem.sold_by === "weight"
         ? { weight: Number(selectedWeight) }
@@ -1593,6 +1648,7 @@ export default function RestaurantItms({
             item={selectedItem}
             isRtl={isRtl}
             selectedOptions={selectedOptions}
+            selectedOptionAddonIds={selectedOptionAddonIds}
             selectedAddons={selectedAddons}
             quantity={quantity}
             weight={selectedWeight}
@@ -1602,6 +1658,7 @@ export default function RestaurantItms({
             addToCartLabel={t("addToCart")}
             onClose={() => setSelectedItem(null)}
             onSelectVariation={handleOptionSelect}
+            onToggleOptionAddon={handleOptionAddonToggle}
             onToggleAddon={handleAddonToggle}
             onQuantityChange={setQuantity}
             onWeightChange={setSelectedWeight}
