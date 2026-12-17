@@ -47,6 +47,8 @@ interface VariationOption {
   nameAr?: string;
   nameFr?: string;
   price?: number;
+  additionalPrice?: number;
+  price_mode?: "fixed" | "per_weight" | string;
 }
 
 interface Variation {
@@ -94,6 +96,7 @@ interface OfferItem {
   descriptionAr: string;
   descriptionFr: string;
   price: number;
+  hiddenprice?: boolean;
   discountType: "amount" | "percentage";
   discountValue: number;
   discountPrice: number;
@@ -396,6 +399,20 @@ export default function RestaurantOffers({
 
   const variations = normalizeList<Variation>(selectedOffer?.variations);
   const addons = normalizeList<AddonOption>(selectedOffer?.addons);
+  const hasSelectedVariation = Object.values(
+    selectedVariationOptions,
+  ).some((optionIds) => optionIds.length > 0);
+  const selectedVariationPrice = variations.reduce((total, variation) => {
+    const selectedIds = selectedVariationOptions[variation.id] || [];
+    return (
+      total +
+      variation.options.reduce((optionTotal, option) => {
+        return selectedIds.includes(option.id)
+          ? optionTotal + (Number(option.additionalPrice ?? option.price) || 0)
+          : optionTotal;
+      }, 0)
+    );
+  }, 0);
 
   const toggleVariationOption = (variation: Variation, optionId: string) => {
     setSelectedVariationOptions((prev) => {
@@ -1032,29 +1049,31 @@ export default function RestaurantOffers({
                   <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">
                     {localizedField(selectedOffer, "name", lang)}
                   </h2>
-                  <div className="text-left shrink-0 bg-zinc-50 dark:bg-zinc-800/50 px-3 py-1.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/40">
-                    <div className="flex flex-col items-end">
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-black text-yellow-500">
-                          {selectedOffer.discountPrice}
-                        </span>
-                        <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                          {t("currency")}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-zinc-400 line-through dark:text-zinc-500">
-                          {selectedOffer.price} {t("currency")}
-                        </span>
-                        <span className="px-1.5 py-0.5 text-[10px] font-black text-white bg-red-500 rounded-md">
-                          {selectedOffer.discountValue}
-                          {selectedOffer.discountType === "percentage"
-                            ? "%"
-                            : ""}
-                        </span>
+                  {(!selectedOffer.hiddenprice || hasSelectedVariation) && (
+                    <div className="text-left shrink-0 bg-zinc-50 dark:bg-zinc-800/50 px-3 py-1.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/40">
+                      <div className="flex flex-col items-end">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-black text-yellow-500">
+                            {selectedOffer.discountPrice}
+                          </span>
+                          <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
+                            {t("currency")}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-zinc-400 line-through dark:text-zinc-500">
+                            {selectedOffer.price} {t("currency")}
+                          </span>
+                          <span className="px-1.5 py-0.5 text-[10px] font-black text-white bg-red-500 rounded-md">
+                            {selectedOffer.discountValue}
+                            {selectedOffer.discountType === "percentage"
+                              ? "%"
+                              : ""}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {localizedField(selectedOffer, "description", lang) && (
@@ -1221,21 +1240,27 @@ export default function RestaurantOffers({
 
             <div className="p-6 bg-white border-t border-zinc-100 dark:bg-zinc-900 dark:border-zinc-800 shadow-[0_-12px_30px_rgba(0,0,0,0.03)] shrink-0 space-y-4 z-10">
               <div className="flex items-center justify-between gap-4">
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-black tracking-widest text-zinc-400 dark:text-zinc-500 uppercase">
-                    {lang === "ar" ? "الإجمالي النهائي" : "Total Price"}
-                  </span>
-                  <div className="flex items-baseline gap-0.5">
-                    <span className="text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight transition-all duration-300 transform">
-                      {(selectedOffer.discountPrice * quantity).toFixed(2)}
+                {(!selectedOffer.hiddenprice || hasSelectedVariation) && (
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-black tracking-widest text-zinc-400 dark:text-zinc-500 uppercase">
+                      {lang === "ar" ? "الإجمالي النهائي" : "Total Price"}
                     </span>
-                    <span
-                      className={`text-xs font-bold text-yellow-500 ${lang === "ar" ? "mr-1" : "ml-1"}`}
-                    >
-                      {t("currency")}
-                    </span>
+                    <div className="flex items-baseline gap-0.5">
+                      <span className="text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight transition-all duration-300 transform">
+                        {(
+                          (selectedOffer.discountPrice +
+                            selectedVariationPrice) *
+                          quantity
+                        ).toFixed(2)}
+                      </span>
+                      <span
+                        className={`text-xs font-bold text-yellow-500 ${lang === "ar" ? "mr-1" : "ml-1"}`}
+                      >
+                        {t("currency")}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="flex items-center gap-3 p-1.5 bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/10 rounded-2xl shadow-inner">
                   <button
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -1344,14 +1369,16 @@ function OfferCard({
       </p>
 
       {/* Prices */}
-      <div className="flex items-baseline gap-2 mt-2">
-        <span className="text-lg font-black" style={{ color: accent }}>
-          {offer.discountPrice} {lang === "ar" ? "ج.م" : "EGP"}
-        </span>
-        <span className="text-sm line-through text-zinc-400 dark:text-zinc-500">
-          {offer.price} {lang === "ar" ? "ج.م" : "EGP"}
-        </span>
-      </div>
+      {!offer.hiddenprice && (
+        <div className="flex items-baseline gap-2 mt-2">
+          <span className="text-lg font-black" style={{ color: accent }}>
+            {offer.discountPrice} {lang === "ar" ? "ج.م" : "EGP"}
+          </span>
+          <span className="text-sm line-through text-zinc-400 dark:text-zinc-500">
+            {offer.price} {lang === "ar" ? "ج.م" : "EGP"}
+          </span>
+        </div>
+      )}
 
       {/* Add button */}
       <button

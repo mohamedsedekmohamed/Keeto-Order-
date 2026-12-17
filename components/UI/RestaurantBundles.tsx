@@ -73,6 +73,7 @@ export interface BundleFoodItem {
   image: string;
   price?: number;
   originalPrice?: number;
+  hiddenprice?: boolean;
   isOutOfStock?: boolean;
   variations?: Variation[] | string;
   addons?: AddonItem[] | string;
@@ -97,6 +98,7 @@ export interface BundleItem {
   descriptionFr?: string;
   image: string;
   price: number;
+  hiddenprice?: boolean;
   startDate?: string;
   endDate?: string;
   restaurant?: BundleRestaurant;
@@ -529,18 +531,20 @@ export default function RestaurantBundles({
 
                   {/* Pricing & Add Button */}
                   <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
-                    <div>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-lg font-black" style={{ color: accent }}>
-                          {bundlePrice} {t("currency")}
-                        </span>
-                        {originalTotal > bundlePrice && (
-                          <span className="text-xs line-through text-zinc-400 dark:text-zinc-500">
-                            {originalTotal} {t("currency")}
+                    {!bundle.hiddenprice && (
+                      <div>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-lg font-black" style={{ color: accent }}>
+                            {bundlePrice} {t("currency")}
                           </span>
-                        )}
+                          {originalTotal > bundlePrice && (
+                            <span className="text-xs line-through text-zinc-400 dark:text-zinc-500">
+                              {originalTotal} {t("currency")}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     <button
                       type="button"
@@ -717,7 +721,7 @@ export default function RestaurantBundles({
                                 </div>
                               </div>
 
-                              {foodPrice > 0 && (
+                              {!food.hiddenprice && foodPrice > 0 && (
                                 <div className="text-end shrink-0">
                                   <span className="text-xs font-black text-zinc-700 dark:text-zinc-300">
                                     {foodPrice} {t("currency")}
@@ -838,17 +842,19 @@ export default function RestaurantBundles({
               <div className="p-5 bg-white border-t border-zinc-100 dark:bg-zinc-900 dark:border-zinc-800 shadow-[0_-12px_30px_rgba(0,0,0,0.03)] shrink-0 space-y-3 z-10">
                 <div className="flex items-center justify-between gap-4">
                   {/* Total Price Display */}
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
-                      {isRTL ? "السعر الإجمالي" : "Total Price"}
-                    </span>
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
-                        {(selectedBundlePrice * quantity).toFixed(2)}
+                  {!selectedBundle.hiddenprice && (
+                    <div className="flex flex-col">
+                      <span className="text-[10px] font-black tracking-widest text-zinc-400 uppercase">
+                        {isRTL ? "السعر الإجمالي" : "Total Price"}
                       </span>
-                      <span className="text-xs font-bold text-yellow-500">{t("currency")}</span>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-black text-zinc-900 dark:text-zinc-50">
+                          {(selectedBundlePrice * quantity).toFixed(2)}
+                        </span>
+                        <span className="text-xs font-bold text-yellow-500">{t("currency")}</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Quantity Stepper */}
                   <div className="flex items-center gap-3 p-1.5 bg-zinc-100 dark:bg-zinc-800/80 rounded-2xl shadow-inner">

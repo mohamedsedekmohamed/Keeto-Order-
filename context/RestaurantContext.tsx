@@ -96,6 +96,7 @@ export interface MenuItem {
   descriptionAr: string;
   descriptionFr?: string;
   price: string;
+  hiddenprice?: boolean;
   // ── Discount fields (as returned by the API on each food) ──
   discountType?: "percentage" | "fixed" | string | null;
   discountValue?: number | string | null;

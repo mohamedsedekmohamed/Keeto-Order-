@@ -70,7 +70,9 @@ export default function RestaurantItemsViewer({ menu }: { menu: Record<string, M
               <div className="flex-1 mr-4">
                 <h3 className="font-bold dark:text-zinc-100">{item.name}</h3>
                 <p className="text-xs text-gray-400 line-clamp-1">{item.description}</p>
-                <div className="mt-2 font-bold text-yellow-500">{item.price} {t("currency")}</div>
+                {!item.hiddenprice && (
+                  <div className="mt-2 font-bold text-yellow-500">{item.price} {t("currency")}</div>
+                )}
               </div>
               <Info size={18} className="text-gray-300" />
             </div>
@@ -89,7 +91,9 @@ export default function RestaurantItemsViewer({ menu }: { menu: Record<string, M
                 <h2 className="mb-2 text-2xl font-bold dark:text-zinc-100">{selectedItem.name}</h2>
                 <p className="mb-4 text-gray-500 dark:text-zinc-400">{selectedItem.description}</p>
                 <div className="flex items-center justify-between pt-4 border-t dark:border-zinc-800">
-                  <span className="text-2xl font-bold text-yellow-500">{selectedItem.price} {t("currency")}</span>
+                  {!selectedItem.hiddenprice && (
+                    <span className="text-2xl font-bold text-yellow-500">{selectedItem.price} {t("currency")}</span>
+                  )}
                   <span className="text-sm italic text-gray-400">العرض فقط</span>
                 </div>
               </div>

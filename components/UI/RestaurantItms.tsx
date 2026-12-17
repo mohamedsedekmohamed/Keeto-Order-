@@ -1717,19 +1717,21 @@ export default function RestaurantItms({
                           <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 line-clamp-1">
                             {isRtl ? food.nameAr || food.name : food.name}
                           </h4>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span
-                              className="text-sm font-bold"
-                              style={{ color: firstColor }}
-                            >
-                              {finalPrice.toFixed(2)} {t("currency")}
-                            </span>
-                            {hasDisc && (
-                              <span className="text-xs line-through text-zinc-400">
-                                {price.toFixed(2)} {t("currency")}
+                          {!food.hiddenprice && (
+                            <div className="flex items-center gap-2 mt-1">
+                              <span
+                                className="text-sm font-bold"
+                                style={{ color: firstColor }}
+                              >
+                                {finalPrice.toFixed(2)} {t("currency")}
                               </span>
-                            )}
-                          </div>
+                              {hasDisc && (
+                                <span className="text-xs line-through text-zinc-400">
+                                  {price.toFixed(2)} {t("currency")}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {food.isOutOfStock && (
                             <span className="text-[10px] font-black text-red-500">
                               {isRtl ? "نفذت الكمية" : "Out of Stock"}

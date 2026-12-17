@@ -106,7 +106,7 @@ export default function FoodCard({
         </div>
         <div className="flex items-center justify-between mt-3">
           <div className="flex items-center gap-2 flex-wrap">
-            {hasDiscount(item) ? (
+            {!item.hiddenprice && hasDiscount(item) ? (
               <>
                 <span className="font-bold text-yellow-500">
                   {item.discountPrice} {isRtl ? "ج.م" : "EGP"}
@@ -118,11 +118,11 @@ export default function FoodCard({
                   {getDiscountBadge(item, isRtl ? "ج.م" : "EGP")}
                 </span>
               </>
-            ) : (
+            ) : !item.hiddenprice ? (
               <span className="font-bold text-yellow-500">
                 {item.price} {isRtl ? "ج.م" : "EGP"}
               </span>
-            )}
+            ) : null}
           </div>
           {outOfStock ? (
             <div className="p-2 text-gray-400 bg-gray-100 dark:bg-zinc-800 dark:text-zinc-500 rounded-xl cursor-not-allowed">

@@ -47,6 +47,9 @@ export default function AddToCartDialog({
   onSubmit,
 }: AddToCartDialogProps) {
   const imageSrc = item.image?.trim();
+  const hasSelectedVariation = Object.values(selectedOptions).some(
+    (optionIds) => optionIds.length > 0,
+  );
 
   const handleSubmit = async () => {
     const invalidVariationId = await onSubmit();
@@ -109,8 +112,9 @@ export default function AddToCartDialog({
               <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">
                 {isRtl ? item.nameAr : item.name}
               </h2>
-              <div className="text-left shrink-0 bg-zinc-50 dark:bg-zinc-800/50 px-3 py-1.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/40">
-                {hasDiscount(item) ? (
+              {(!item.hiddenprice || hasSelectedVariation) && (
+                <div className="text-left shrink-0 bg-zinc-50 dark:bg-zinc-800/50 px-3 py-1.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/40">
+                  {hasDiscount(item) ? (
                   <div className="flex flex-col items-end">
                     <div className="flex items-baseline gap-1">
                       <span className="text-2xl font-black text-yellow-500">
@@ -129,21 +133,22 @@ export default function AddToCartDialog({
                       </span>
                     </div>
                   </div>
-                ) : (
-                  <>
-                    <span className="text-2xl font-black text-yellow-500">
-                      {item.price}
-                    </span>
-                    <span
-                      className={`text-xs font-bold text-zinc-400 dark:text-zinc-500 ${
-                        isRtl ? "mr-1" : "ml-1"
-                      }`}
-                    >
-                      {isRtl ? "ج.م" : "EGP"}
-                    </span>
-                  </>
-                )}
-              </div>
+                  ) : (
+                    <>
+                      <span className="text-2xl font-black text-yellow-500">
+                        {item.price}
+                      </span>
+                      <span
+                        className={`text-xs font-bold text-zinc-400 dark:text-zinc-500 ${
+                          isRtl ? "mr-1" : "ml-1"
+                        }`}
+                      >
+                        {isRtl ? "ج.م" : "EGP"}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
             {item.description && (
               <p className="mt-4 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400 font-medium bg-zinc-50/40 dark:bg-zinc-800/10 p-3.5 rounded-2xl border border-zinc-100/50 dark:border-zinc-800/20">
@@ -213,23 +218,25 @@ export default function AddToCartDialog({
 
         <div className="p-6 bg-white border-t border-zinc-100 dark:bg-zinc-900 dark:border-zinc-800 shadow-[0_-12px_30px_rgba(0,0,0,0.03)] shrink-0 space-y-4 z-10">
           <div className="flex items-center justify-between gap-4">
-            <div className="flex flex-col">
-              <span className="text-[10px] font-black tracking-widest text-zinc-400 dark:text-zinc-500 uppercase">
-                {isRtl ? "الإجمالي النهائي" : "Total Price"}
-              </span>
-              <div className="flex items-baseline gap-0.5">
-                <span className="text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight transition-all duration-300 transform">
-                  {totalPrice.toFixed(2)}
+            {(!item.hiddenprice || hasSelectedVariation) && (
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black tracking-widest text-zinc-400 dark:text-zinc-500 uppercase">
+                  {isRtl ? "الإجمالي النهائي" : "Total Price"}
                 </span>
-                <span
-                  className={`text-xs font-bold text-yellow-500 ${
-                    isRtl ? "mr-1" : "ml-1"
-                  }`}
-                >
-                  {isRtl ? "ج.م" : "EGP"}
-                </span>
+                <div className="flex items-baseline gap-0.5">
+                  <span className="text-3xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight transition-all duration-300 transform">
+                    {totalPrice.toFixed(2)}
+                  </span>
+                  <span
+                    className={`text-xs font-bold text-yellow-500 ${
+                      isRtl ? "mr-1" : "ml-1"
+                    }`}
+                  >
+                    {isRtl ? "ج.م" : "EGP"}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
             <div className="flex items-center gap-3 p-1.5 bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/10 rounded-2xl shadow-inner">
               <button
                 onClick={() => onQuantityChange(Math.max(1, quantity - 1))}

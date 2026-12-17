@@ -33,6 +33,7 @@ interface RestaurantOffer {
   descriptionAr: string;
   descriptionFr: string;
   price: number;
+  hiddenprice?: boolean;
   discountType: "percentage" | "fixed_amount" | string;
   discountValue: number;
   discountPrice: number;
@@ -162,14 +163,16 @@ const RestaurantOffers = () => {
                   </div>
                 ) : null}
 
-                <div className="flex items-center gap-3">
-                  <span className="text-slate-400 line-through text-sm">
-                    {t("currency") || "EGP"} {Number(offer.price).toFixed(2)}
-                  </span>
-                  <span className="text-xl font-bold text-yellow-400">
-                    {t("currency") || "EGP"} {Number(displayPrice).toFixed(2)}
-                  </span>
-                </div>
+                {!offer.hiddenprice && (
+                  <div className="flex items-center gap-3">
+                    <span className="text-slate-400 line-through text-sm">
+                      {t("currency") || "EGP"} {Number(offer.price).toFixed(2)}
+                    </span>
+                    <span className="text-xl font-bold text-yellow-400">
+                      {t("currency") || "EGP"} {Number(displayPrice).toFixed(2)}
+                    </span>
+                  </div>
+                )}
 
                 <div className="text-xs text-slate-500 mt-3">
                   {offer.unavailableBranches?.length ? (
