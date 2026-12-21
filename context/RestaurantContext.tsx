@@ -1,8 +1,13 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import { useParams } from "next/navigation";
 import useGet from "@/app/hooks/useGet";
+import {
+  buildFulfillmentQuery,
+  useFulfillment,
+  type FulfillmentState,
+} from "@/lib/fulfillment";
 
 // ==========================================
 // 1. الأنواع (Types & Interfaces)
@@ -87,11 +92,25 @@ export interface FoodCategoryRef {
   nameFr?: string;
 }
 
+export interface AutoAcceptBranch {
+  id: string;
+  name?: string;
+  serviceModules: string[];
+}
+
+export interface BranchContext {
+  branchId?: string | null;
+  serviceModule?: string | null;
+  addressId?: string | null;
+  [key: string]: unknown;
+}
+
 interface RestaurantAndMenuApiResponse {
   data?: {
     data?: {
       restaurant?: Restaurant | null;
       menu?: Menu | null;
+      branchContext?: BranchContext | null;
     };
   };
 }
@@ -119,6 +138,8 @@ export interface MenuItem {
   sold_by?: string;
   weight_unit?: string | null;
   allow_custom_weight?: boolean;
+  autoAcceptWeight?: boolean;
+  autoAcceptBranches?: AutoAcceptBranch[];
   isFavorite?: boolean;
   variations: Variation[];
   // Embedded refs from the API response
@@ -151,9 +172,10 @@ const RestaurantContext = createContext<{
 
 const MenuContext = createContext<{
   menu: Menu | null;
+  branchContext: BranchContext | null;
   isLoading: boolean;
   isError: boolean;
-}>({ menu: null, isLoading: true, isError: false });
+}>({ menu: null, branchContext: null, isLoading: true, isError: false });
 
 // ==========================================
 // 3. إنشاء Custom Hooks منفصلة لكل Context
@@ -161,7 +183,28 @@ const MenuContext = createContext<{
 export const useRestaurant = () => useContext(RestaurantContext);
 export const useMenu = () => useContext(MenuContext);
 
-import { useEffect } from "react";
+export function isAutoAcceptWeight(
+  food: Pick<MenuItem, "autoAcceptBranches"> | null | undefined,
+  branchContext: BranchContext | null | undefined,
+  fulfillment?: FulfillmentState | null,
+): boolean {
+  if (!food) return false;
+  const branchId = branchContext?.branchId || fulfillment?.branchId;
+  const serviceModule =
+    branchContext?.serviceModule || fulfillment?.serviceModule;
+  if (!branchId || !serviceModule) {
+    return false;
+  }
+  return (
+    food.autoAcceptBranches?.some(
+      (b) =>
+        b.id === branchId &&
+        Array.isArray(b.serviceModules) &&
+        b.serviceModules.includes(serviceModule),
+    ) ?? false
+  );
+}
+
 import {
   useRestaurantSettings,
   useThemeSettings,
@@ -180,50 +223,24 @@ export default function RestaurantAndMenuProvider({
   const restaurantId = params?.id as string;
   const restaurantSlug = params?.slug as string;
 
-  const buildFulfillmentQuery = () => {
-    if (typeof window === "undefined") return "";
-
-    const mode = sessionStorage.getItem("fulfillment_mode");
-    const branchId = sessionStorage.getItem("fulfillment_branch_id");
-    const addressId = sessionStorage.getItem("fulfillment_address_id");
-
-    if (mode === "takeaway" && branchId) return `?branchId=${branchId}`;
-    if (mode === "delivery" && addressId) return `?addressId=${addressId}`;
-
-    return "";
-  };
-
-  const [fulfillmentQuery, setFulfillmentQuery] = useState<string>(() =>
-    buildFulfillmentQuery(),
+  const fulfillment = useFulfillment(restaurantSlug);
+  const fulfillmentQuery = useMemo(
+    () => buildFulfillmentQuery(fulfillment),
+    [fulfillment],
   );
-
-  useEffect(() => {
-    const syncFulfillmentQuery = () => {
-      setFulfillmentQuery(buildFulfillmentQuery());
-    };
-
-    syncFulfillmentQuery();
-    window.addEventListener(
-      "fulfillment-session-changed",
-      syncFulfillmentQuery,
-    );
-
-    return () => {
-      window.removeEventListener(
-        "fulfillment-session-changed",
-        syncFulfillmentQuery,
-      );
-    };
-  }, []);
 
   const apiUrl = restaurantId
     ? `/api/user/home/restaurants/${restaurantId}${fulfillmentQuery}`
     : null;
 
-  const { data, loading, error } = useGet<RestaurantAndMenuApiResponse>(apiUrl);
+  const { data, loading, error } = useGet<RestaurantAndMenuApiResponse>(apiUrl, {
+    noStore: true,
+  });
 
   const restaurant: Restaurant | null = data?.data?.data?.restaurant || null;
   const menu: Menu | null = data?.data?.data?.menu || null;
+  const branchContext: BranchContext | null =
+    data?.data?.data?.branchContext ?? null;
 
   useEffect(() => {
     if (restaurant?.id && typeof window !== "undefined") {
@@ -239,7 +256,12 @@ export default function RestaurantAndMenuProvider({
       value={{ restaurant, isLoading: loading || false, isError: !!error }}
     >
       <MenuContext.Provider
-        value={{ menu, isLoading: loading || false, isError: !!error }}
+        value={{
+          menu,
+          branchContext,
+          isLoading: loading || false,
+          isError: !!error,
+        }}
       >
         {children}
       </MenuContext.Provider>

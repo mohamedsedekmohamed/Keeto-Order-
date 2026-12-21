@@ -24,6 +24,7 @@ import {
 import axios from "axios";
 import toast from "react-hot-toast";
 import api from "@/api/api";
+import { getFulfillment, getFulfillmentBody } from "@/lib/fulfillment";
 import { useLanguage } from "../../context/LanguageContext";
 import useGet from "@/app/hooks/useGet";
 import usePost from "@/app/hooks/usePost";
@@ -547,6 +548,7 @@ export default function ProfilePage() {
           variations: [],
           addons: [],
           note: "",
+          ...getFulfillmentBody(getFulfillment()),
         },
       );
       localStorage.setItem(

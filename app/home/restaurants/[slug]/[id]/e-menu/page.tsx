@@ -5,6 +5,7 @@ import {
   useRestaurant,
   useRestaurantSettings,
 } from "@/context/RestaurantContext";
+import { appendFulfillmentParams, useFulfillment } from "@/lib/fulfillment";
 import { useLanguage } from "@/context/LanguageContext";
 import { useRouter, useParams } from "next/navigation";
 import {
@@ -207,6 +208,7 @@ export default function RestaurantLinkPage() {
   const isManualClick = useRef(false);
 
   const restaurantSlug = params?.slug as string;
+  const fulfillment = useFulfillment(restaurantSlug);
   const basePath = `/home/restaurants/${restaurantSlug}`;
 
   /* ── Branch selection states ──────────────────────────────────── */
@@ -371,11 +373,22 @@ export default function RestaurantLinkPage() {
         setLocalMenu(null);
         setActiveSubId("");
 
-        // Main menu (or no branches) → no branchId param
-        const branchQuery =
-          selectedBranchId && selectedBranchId !== MAIN_BRANCH_ID
-            ? `?branchId=${selectedBranchId}`
-            : "";
+        // Build menu query using URLSearchParams + ID rule from useFulfillment.
+        // If a specific branch is selected in the e-menu picker, override branchId
+        // for non-delivery modes only (never send branchId for delivery).
+        const qs = new URLSearchParams();
+        appendFulfillmentParams(qs, fulfillment);
+        if (
+          selectedBranchId &&
+          selectedBranchId !== MAIN_BRANCH_ID &&
+          fulfillment.serviceModule !== "delivery"
+        ) {
+          qs.set("branchId", selectedBranchId);
+          if (!qs.get("serviceModule")) {
+            qs.set("serviceModule", "takeaway");
+          }
+        }
+        const branchQuery = qs.toString() ? `?${qs.toString()}` : "";
 
         const response = await fetch(
           `${API_BASE}/api/user/home/restaurants/${restaurantId}${branchQuery}`,
@@ -399,7 +412,7 @@ export default function RestaurantLinkPage() {
     return () => {
       cancelled = true;
     };
-  }, [restaurant?.id, branchesLoaded, branches.length, selectedBranchId]);
+  }, [restaurant?.id, branchesLoaded, branches.length, selectedBranchId, fulfillment]);
 
   /* ── Scroll-spy for subcategory sections ─────────────────────── */
   useEffect(() => {

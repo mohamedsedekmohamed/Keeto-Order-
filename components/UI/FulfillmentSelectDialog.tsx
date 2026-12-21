@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useParams } from "next/navigation";
+import { getFulfillment, setFulfillment, type ServiceModule } from "@/lib/fulfillment";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Truck,
@@ -159,40 +161,16 @@ interface FulfillmentSelectDialogProps {
 // Session-storage helpers
 // ──────────────────────────────────────────────────────────────────────────────
 export function getFulfillmentFromSession(): {
-  mode: "delivery" | "takeaway" | null;
+  mode: ServiceModule | null;
   branchId: string | null;
   addressId: string | null;
 } {
-  if (typeof window === "undefined") {
-    return { mode: null, branchId: null, addressId: null };
-  }
-  const raw = sessionStorage.getItem("fulfillment_mode") as
-    | "delivery"
-    | "takeaway"
-    | null;
+  const f = getFulfillment();
   return {
-    mode: raw,
-    branchId: sessionStorage.getItem("fulfillment_branch_id"),
-    addressId: sessionStorage.getItem("fulfillment_address_id"),
+    mode: f.serviceModule,
+    branchId: f.branchId,
+    addressId: f.addressId,
   };
-}
-
-function saveFulfillmentToSession(
-  mode: "delivery" | "takeaway",
-  id: string,
-): void {
-  sessionStorage.setItem("fulfillment_mode", mode);
-  if (mode === "takeaway") {
-    sessionStorage.setItem("fulfillment_branch_id", id);
-    sessionStorage.removeItem("fulfillment_address_id");
-  } else {
-    sessionStorage.setItem("fulfillment_address_id", id);
-    sessionStorage.removeItem("fulfillment_branch_id");
-  }
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("fulfillment-session-changed"));
-  }
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -205,13 +183,13 @@ export default function FulfillmentSelectDialog({
   onConfirm,
 }: FulfillmentSelectDialogProps) {
   const { t } = useLanguage();
+  const params = useParams();
+  const restaurantSlug = (params?.slug as string) || null;
   const isRTL =
     typeof window !== "undefined" && document.documentElement.dir === "rtl";
 
   const [step, setStep] = useState<"mode" | "branch" | "address">("mode");
-  const [selectedMode, setSelectedMode] = useState<
-    "delivery" | "takeaway" | null
-  >(null);
+  const [selectedMode, setSelectedMode] = useState<ServiceModule | null>(null);
   const [selectedId, setSelectedId] = useState<string>("");
   const [showAddAddressForm, setShowAddAddressForm] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
@@ -457,7 +435,17 @@ export default function FulfillmentSelectDialog({
 
   const handleConfirm = () => {
     if (!selectedMode || !selectedId) return;
-    saveFulfillmentToSession(selectedMode, selectedId);
+    if (selectedMode === "delivery") {
+      setFulfillment(restaurantSlug, {
+        serviceModule: "delivery",
+        addressId: selectedId,
+      });
+    } else {
+      setFulfillment(restaurantSlug, {
+        serviceModule: selectedMode,
+        branchId: selectedId,
+      });
+    }
     onConfirm();
   };
 

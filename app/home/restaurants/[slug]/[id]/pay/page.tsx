@@ -3,6 +3,12 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useLanguage } from "../../../../../../context/LanguageContext";
 import { useMenu } from "@/context/RestaurantContext";
+import {
+  appendFulfillmentParams,
+  getFulfillment,
+  setFulfillment,
+  type ServiceModule,
+} from "@/lib/fulfillment";
 import { useTenant } from "@/context/TenantContext";
 import useGet from "@/app/hooks/useGet";
 import usePost from "@/app/hooks/usePost";
@@ -148,27 +154,20 @@ export default function Checkout() {
   // this returns null and checkout falls back to its normal default
   // behavior further below.
   const getStoredFulfillmentChoice = (): {
-    mode: "delivery" | "takeaway";
+    mode: ServiceModule;
     id: string;
   } | null => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = sessionStorage.getItem(
-        `fulfillment_choice_${restaurantName}`,
-      );
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (
-        (parsed?.mode === "delivery" || parsed?.mode === "takeaway") &&
-        typeof parsed?.id === "string" &&
-        parsed.id
-      ) {
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
+    const f = getFulfillment(restaurantName);
+    if (f.serviceModule === "delivery" && f.addressId) {
+      return { mode: "delivery", id: f.addressId };
     }
+    if (
+      (f.serviceModule === "takeaway" || f.serviceModule === "dine_in") &&
+      f.branchId
+    ) {
+      return { mode: f.serviceModule, id: f.branchId };
+    }
+    return null;
   };
 
   // Applied at most once, the first time addresses/branches are available —
@@ -216,14 +215,17 @@ export default function Checkout() {
     const qs = new URLSearchParams();
     if (restaurantId) qs.set("restaurantId", restaurantId);
     qs.set("orderSource", orderSource);
-    qs.set("serviceModule", orderType);
-    if (selectedBranch) qs.set("branchId", selectedBranch);
-    if (selectedAddress) qs.set("addressId", selectedAddress);
+    appendFulfillmentParams(qs, {
+      serviceModule: orderType,
+      branchId: orderType === "delivery" ? null : selectedBranch || null,
+      addressId: orderType === "delivery" ? selectedAddress || null : null,
+    });
     return qs.toString();
   }, [orderSource, restaurantId, orderType, selectedBranch, selectedAddress]);
 
   const { data: cartRes, loading: isLoadingCart } = useGet<any>(
     `/api/user/cart?${cartQuery}`,
+    { noStore: true },
   );
 
   const {
@@ -356,22 +358,30 @@ export default function Checkout() {
       (Array.isArray(rawCartData?.items) ? rawCartData.items : []).map(
         (item: CartItem) => {
           const food = item.foodId ? menuFoodById.get(item.foodId) : undefined;
+          const resolvedUnit =
+            item.weightUnit ?? item.weight_unit ?? food?.weight_unit;
           return {
             ...item,
             sold_by: item.sold_by ?? food?.sold_by,
-            weight_unit: item.weight_unit ?? food?.weight_unit,
+            weightUnit: resolvedUnit,
+            weight_unit: resolvedUnit,
           };
         },
       ),
     [menuFoodById, rawCartData?.items],
   );
   const weightCartItems = useMemo(
-    () => cartItems.filter((item) => item.sold_by === "weight"),
+    () => cartItems.filter((item) => item.requiresWeighing === true),
     [cartItems],
   );
+  const isEstimatedTotal = Boolean(rawCartData?.isEstimatedTotal);
 
   useEffect(() => {
     if (isLoadingCart || isLoadingMenu) return;
+    if (rawCartData?.requiresWeighing === false) {
+      setWeightRequestApproved(true);
+      return;
+    }
     if (weightCartItems.length === 0) {
       setWeightRequestApproved(true);
       return;
@@ -532,10 +542,13 @@ export default function Checkout() {
           setSelectedAddress(stored.id);
           addressHandledThisPass = true;
         }
-      } else if (stored?.mode === "takeaway") {
+      } else if (
+        stored?.mode === "takeaway" ||
+        stored?.mode === "dine_in"
+      ) {
         const match = data.branches?.find((b: any) => b.id === stored.id);
         if (match) {
-          setOrderType("takeaway");
+          setOrderType(stored.mode);
           setSelectedBranch(stored.id);
           branchHandledThisPass = true;
         }
@@ -845,7 +858,15 @@ export default function Checkout() {
             .map((type) => (
               <button
                 key={type.id}
-                onClick={() => setOrderType(type.id as any)}
+                onClick={() => {
+                  const nextType = type.id as ServiceModule;
+                  setOrderType(nextType);
+                  setFulfillment(restaurantName, {
+                    serviceModule: nextType,
+                    addressId: nextType === "delivery" ? selectedAddress : null,
+                    branchId: nextType === "delivery" ? null : selectedBranch,
+                  });
+                }}
                 className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${activeOrderType === type.id
                   ? "border-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400"
                   : "border-gray-100 dark:border-zinc-800 text-gray-500"
@@ -886,7 +907,13 @@ export default function Checkout() {
                 return (
                   <div
                     key={addr.id}
-                    onClick={() => setSelectedAddress(addr.id)}
+                    onClick={() => {
+                      setSelectedAddress(addr.id);
+                      setFulfillment(restaurantName, {
+                        serviceModule: "delivery",
+                        addressId: addr.id,
+                      });
+                    }}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between ${selectedAddress === addr.id
                       ? addr.isDeliverable
                         ? "border-yellow-400 bg-white dark:bg-zinc-900"
@@ -938,7 +965,13 @@ export default function Checkout() {
             {data?.branches?.map((branch: any) => (
               <div
                 key={branch.id}
-                onClick={() => setSelectedBranch(branch.id)}
+                onClick={() => {
+                  setSelectedBranch(branch.id);
+                  setFulfillment(restaurantName, {
+                    serviceModule: activeOrderType === "dine_in" ? "dine_in" : "takeaway",
+                    branchId: branch.id,
+                  });
+                }}
                 className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between ${selectedBranch === branch.id
                   ? "border-yellow-400 bg-white dark:bg-zinc-900"
                   : "border-gray-100 dark:border-zinc-800"
@@ -1328,6 +1361,7 @@ export default function Checkout() {
               )}
             </div>
             <span className="text-yellow-500 text-lg">
+              {isEstimatedTotal ? `~ (${t("approximate")}) ` : ""}
               {total} {t("egp")}
             </span>
           </div>

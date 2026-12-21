@@ -19,6 +19,8 @@ interface AddToCartDialogProps {
   totalPrice: number;
   loading: boolean;
   addToCartLabel: string;
+  isAutoAcceptWeight?: boolean;
+  weightPriceHint?: string;
   onClose: () => void;
   onSelectVariation: (variation: Variation, option: VariationOption) => void;
   onToggleOptionAddon?: (optionId: string, addonId: string) => void;
@@ -41,6 +43,8 @@ export default function AddToCartDialog({
   totalPrice,
   loading,
   addToCartLabel,
+  isAutoAcceptWeight = false,
+  weightPriceHint,
   onClose,
   onSelectVariation,
   onToggleOptionAddon,
@@ -181,21 +185,41 @@ export default function AddToCartDialog({
             />
           )}
 
-          {item.sold_by === "weight" && item.allow_custom_weight !== false && (
-            <label className="block space-y-2">
-              <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
-                {isRtl ? "الوزن المطلوب" : "Requested weight"}
-                {item.weight_unit ? ` (${item.weight_unit})` : ""}
-              </span>
-              <input
-                type="number"
-                min="0.001"
-                step="any"
-                value={weight}
-                onChange={(event) => onWeightChange(event.target.value)}
-                className="w-full p-3 text-sm text-zinc-800 dark:text-zinc-100 bg-zinc-50/50 dark:bg-zinc-900/50 border border-zinc-100 dark:border-zinc-800/80 rounded-2xl outline-none focus:ring-2 focus:ring-yellow-400 transition-all duration-200"
-              />
-            </label>
+          {item.sold_by === "weight" && (
+            <div className="space-y-2">
+              {item.allow_custom_weight !== false && (
+                <label className="block space-y-2">
+                  <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+                    {isRtl ? "الوزن المطلوب" : "Requested weight"}
+                    {item.weight_unit ? ` (${item.weight_unit})` : ""}
+                  </span>
+                  <input
+                    type="number"
+                    min="0.001"
+                    step="any"
+                    value={weight}
+                    onChange={(event) => onWeightChange(event.target.value)}
+                    className="w-full p-3 text-sm text-zinc-800 dark:text-zinc-100 bg-zinc-50/50 dark:bg-zinc-900/50 border border-zinc-100 dark:border-zinc-800/80 rounded-2xl outline-none focus:ring-2 focus:ring-yellow-400 transition-all duration-200"
+                  />
+                </label>
+              )}
+              <p
+                className={`text-xs font-semibold px-3 py-2 rounded-xl ${
+                  isAutoAcceptWeight
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                }`}
+              >
+                {weightPriceHint ??
+                  (isAutoAcceptWeight
+                    ? isRtl
+                      ? "السعر نهائي حسب الوزن اللي هتختاره"
+                      : "Final price based on your selected weight"
+                    : isRtl
+                      ? "السعر تقديري لحد ما الفرع يوزن الطلب"
+                      : "Estimated price until the branch weighs your order")}
+              </p>
+            </div>
           )}
 
           <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800/50 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300 fill-mode-both">

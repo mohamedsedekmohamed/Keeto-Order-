@@ -25,6 +25,12 @@ import { useAppDispatch } from "@/redux/hooks";
 import { clearCartLocal } from "@/redux/cartSlice";
 import { normalizeLang, localizedField, toImageSrc } from "@/lib/Localization";
 import { cancelStoredWeightRequest } from "@/lib/weightRequest";
+import {
+  clearFulfillment,
+  getFulfillment,
+  getFulfillmentBody,
+  setFulfillment,
+} from "@/lib/fulfillment";
 import FoodAddonOptions, {
   type AddonItem,
 } from "./ResturantitmsComps/FoodAddonOptions";
@@ -268,39 +274,38 @@ export default function RestaurantOffers({
     return "online_order_web";
   };
 
-  const fulfillmentStorageKey = `fulfillment_choice_${restaurantSlug}`;
-
   const getStoredFulfillment = (): {
-    mode: "delivery" | "takeaway";
+    mode: "delivery" | "takeaway" | "dine_in";
     id: string;
   } | null => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = sessionStorage.getItem(fulfillmentStorageKey);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        (parsed.mode === "delivery" || parsed.mode === "takeaway") &&
-        typeof parsed.id === "string" &&
-        parsed.id
-      ) {
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
+    const f = getFulfillment(restaurantSlug);
+    if (f.serviceModule === "delivery" && f.addressId) {
+      return { mode: "delivery", id: f.addressId };
     }
+    if (
+      (f.serviceModule === "takeaway" || f.serviceModule === "dine_in") &&
+      f.branchId
+    ) {
+      return { mode: f.serviceModule, id: f.branchId };
+    }
+    return null;
   };
 
-  const setStoredFulfillment = (mode: "delivery" | "takeaway", id: string) => {
-    if (typeof window === "undefined" || !id) return;
-    sessionStorage.setItem(fulfillmentStorageKey, JSON.stringify({ mode, id }));
+  const setStoredFulfillment = (
+    mode: "delivery" | "takeaway" | "dine_in",
+    id: string,
+  ) => {
+    if (!id) return;
+    setFulfillment(
+      restaurantSlug,
+      mode === "delivery"
+        ? { serviceModule: "delivery", addressId: id }
+        : { serviceModule: mode, branchId: id },
+    );
   };
 
   const clearStoredFulfillment = () => {
-    if (typeof window === "undefined") return;
-    sessionStorage.removeItem(fulfillmentStorageKey);
+    clearFulfillment(restaurantSlug);
   };
 
   const { data: checkoutData } = useGet<any>(
@@ -565,6 +570,12 @@ export default function RestaurantOffers({
       ),
     );
 
+    const explicitFulfillment = fulfillmentData.addressId
+      ? { serviceModule: "delivery" as const, addressId: fulfillmentData.addressId }
+      : fulfillmentData.branchId
+        ? { serviceModule: "takeaway" as const, branchId: fulfillmentData.branchId }
+        : getFulfillmentBody(getFulfillment(restaurantSlug));
+
     const payload = {
       restaurantId,
       foodId: selectedOffer.id,
@@ -574,7 +585,7 @@ export default function RestaurantOffers({
       addons: [...addons, ...optionAddons],
       isOffer: true,
       discountPrice: selectedOffer.discountPrice,
-      ...fulfillmentData,
+      ...explicitFulfillment,
     };
 
     try {

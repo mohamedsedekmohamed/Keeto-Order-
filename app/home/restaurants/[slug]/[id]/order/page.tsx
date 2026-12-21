@@ -24,6 +24,7 @@ import Link from "next/link";
 import { useLanguage } from "../../../../../../context/LanguageContext";
 import { useMenu, type MenuItem } from "@/context/RestaurantContext";
 import { useTenant } from "@/context/TenantContext";
+import { appendFulfillmentParams, useFulfillment } from "@/lib/fulfillment";
 import Loading from "@/components/Loading";
 import toast from "react-hot-toast";
 import { useRouter, useParams } from "next/navigation";
@@ -140,14 +141,19 @@ export default function Cart() {
   const basePath = `/home/restaurants/${restaurantName}`;
   const router = useRouter();
   const restaurantId = params?.id as string;
+  const fulfillment = useFulfillment(restaurantName);
   const orderSource =
     typeof window !== "undefined"
       ? localStorage.getItem(`login_source_${restaurantName}`) ||
         "online_order_web"
       : "online_order_web";
-  const cartQuery = new URLSearchParams();
-  if (restaurantId) cartQuery.set("restaurantId", restaurantId);
-  cartQuery.set("orderSource", orderSource);
+  const cartQuery = useMemo(() => {
+    const qs = new URLSearchParams();
+    if (restaurantId) qs.set("restaurantId", restaurantId);
+    qs.set("orderSource", orderSource);
+    appendFulfillmentParams(qs, fulfillment);
+    return qs.toString();
+  }, [fulfillment, orderSource, restaurantId]);
   const { data } = useGet<any>(
     `/api/user/restaurants/resturant-schedules/${restaurantId}`,
   );
@@ -178,6 +184,14 @@ export default function Cart() {
     () => items.filter((item) => item.sold_by === "weight"),
     [items],
   );
+  const itemsNeedingWeightRequest = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          item.requiresWeighing === true && item.autoAcceptWeight !== true,
+      ),
+    [items],
+  );
   const menuFoodById = useMemo(() => {
     const foods = new Map<string, MenuItem>();
     menu?.forEach((category) =>
@@ -189,12 +203,16 @@ export default function Cart() {
     (cartItems: CartItem[]) =>
       cartItems.map((item) => {
         const food = item.foodId ? menuFoodById.get(item.foodId) : undefined;
+        const resolvedUnit =
+          item.weightUnit ?? item.weight_unit ?? food?.weight_unit;
         return {
           ...item,
           sold_by: item.sold_by ?? food?.sold_by,
-          weight_unit: item.weight_unit ?? food?.weight_unit,
+          weightUnit: resolvedUnit,
+          weight_unit: resolvedUnit,
           allow_custom_weight:
             item.allow_custom_weight ?? food?.allow_custom_weight,
+          autoAcceptWeight: item.autoAcceptWeight ?? food?.autoAcceptWeight,
         };
       }),
     [menuFoodById],
@@ -212,8 +230,7 @@ export default function Cart() {
         return;
       }
 
-      const cartIds = items
-        .filter((item) => item.sold_by === "weight")
+      const cartIds = itemsNeedingWeightRequest
         .map((item) => item.cartId)
         .sort();
       localStorage.setItem(
@@ -221,7 +238,7 @@ export default function Cart() {
         JSON.stringify({ status, requestId, cartIds }),
       );
     },
-    [items, weightRequestStorageKey],
+    [itemsNeedingWeightRequest, weightRequestStorageKey],
   );
 
   // 👈 1. جلب البيانات عند فتح الصفحة
@@ -232,7 +249,8 @@ export default function Cart() {
     loading: fetchingCart,
     refetch,
   } = useGet<any>(
-    restaurantId ? `/api/user/cart?${cartQuery.toString()}` : null,
+    restaurantId ? `/api/user/cart?${cartQuery}` : null,
+    { noStore: true },
   );
   const weightRequestPollActionsRef = useRef({
     persistWeightRequestState,
@@ -321,7 +339,10 @@ export default function Cart() {
     }
 
     const cartIds = enrichCartItems(serverItems)
-      .filter((item) => item.sold_by === "weight")
+      .filter(
+        (item) =>
+          item.requiresWeighing === true && item.autoAcceptWeight !== true,
+      )
       .map((item) => String(item.cartId))
       .sort();
     const savedState = localStorage.getItem(weightRequestStorageKey);
@@ -565,20 +586,29 @@ export default function Cart() {
     return () => clearInterval(interval);
   }, [deleteData, dispatch, t, restaurantId]);
 
-  const totalSummary = cartData?.data?.data?.totalSummary;
-  const totalPrice = Number(totalSummary?.subtotal || 0);
+  const cartPayloadData = cartData?.data?.data;
+  const cartRequiresWeighing: boolean =
+    itemsNeedingWeightRequest.length > 0 ||
+    (items.length === 0 &&
+      typeof cartPayloadData?.requiresWeighing === "boolean" &&
+      cartPayloadData.requiresWeighing);
+  const cartCanCheckout: boolean | undefined = cartPayloadData?.canCheckout;
+  const hasUnavailableItems = Boolean(cartPayloadData?.hasUnavailableItems);
+  const hasPriceChanges = Boolean(cartPayloadData?.hasPriceChanges);
+  const isEstimatedTotal = Boolean(cartPayloadData?.isEstimatedTotal);
+
+  const totalSummary = cartPayloadData?.totalSummary;
+  const originalSubtotal = totalSummary?.originalSubtotal;
+  const totalDiscountAmount = Number(totalSummary?.totalDiscount ?? 0);
+  const subtotalValue = totalSummary?.subtotal ?? 0;
+  const taxAmount = Number(totalSummary?.taxAmount ?? 0);
   const firstOrderDiscount = totalSummary?.firstOrderDiscount;
   const firstOrderDiscountAmount = Number(
     firstOrderDiscount?.discountAmount ?? 0,
   );
   const hasFirstOrderDiscount =
     Number.isFinite(firstOrderDiscountAmount) && firstOrderDiscountAmount > 0;
-  const subtotalBeforeFirstOrderDiscount = hasFirstOrderDiscount
-    ? Number(
-        firstOrderDiscount?.summary?.subtotal ??
-          totalPrice + firstOrderDiscountAmount,
-      )
-    : totalPrice;
+  const totalWithTax = totalSummary?.totalWithTax ?? subtotalValue;
   const handleWeightInputChange = (cartId: string, value: string) => {
     if (
       items.find((item) => item.cartId === cartId)?.allow_custom_weight ===
@@ -590,11 +620,15 @@ export default function Cart() {
   };
 
   const handleSendWeightRequest = async () => {
-    if (!restaurantId || weightItems.length === 0 || isSendingWeightRequest) {
+    if (
+      !restaurantId ||
+      itemsNeedingWeightRequest.length === 0 ||
+      isSendingWeightRequest
+    ) {
       return;
     }
 
-    const weights = weightItems.map((item) => {
+    const weights = itemsNeedingWeightRequest.map((item) => {
       const rawWeight =
         item.allow_custom_weight === false
           ? (item.finalWeight ?? item.weight)
@@ -642,7 +676,26 @@ export default function Cart() {
       persistWeightRequestState("pending", requestId);
       toast.success(t("weightRequestSent"));
       await refetch();
-    } catch (error) {
+    } catch (error: unknown) {
+      const errObj =
+        error && typeof error === "object" && "response" in error
+          ? (error as {
+              response?: {
+                status?: number;
+                data?: { code?: string; error?: { code?: string } };
+              };
+            }).response
+          : undefined;
+      const status = errObj?.status;
+      const errData = errObj?.data;
+      const errCode = errData?.code ?? errData?.error?.code;
+      if (status === 409 && errCode === "WEIGHING_NOT_REQUIRED") {
+        persistWeightRequestState("idle");
+        await refetch();
+        router.push(buildLink("pay", restaurantName));
+        return;
+      }
+
       console.error("Failed to submit weight request", error);
       const errorMessage =
         error instanceof Error ? error.message : t("weightRequestFailed");
@@ -654,7 +707,13 @@ export default function Cart() {
   };
 
   const weightCheckoutReady =
-    weightItems.length === 0 || weightRequestStatus === "accepted";
+    (!cartRequiresWeighing && itemsNeedingWeightRequest.length === 0) ||
+    weightRequestStatus === "accepted";
+  const checkoutDisabled =
+    !isOpen ||
+    cartCanCheckout === false ||
+    hasUnavailableItems ||
+    !weightCheckoutReady;
 
   const cancelWeightRequest = async (reason: string) => {
     if (!weightRequestId) {
@@ -837,7 +896,10 @@ export default function Cart() {
         </button>
       </div>
 
-      {weightItems.length > 0 && (
+      {(cartRequiresWeighing ||
+        itemsNeedingWeightRequest.length > 0 ||
+        weightRequestStatus === "pending" ||
+        weightRequestStatus === "accepted") && (
         <div
           className={`p-5 mb-6 space-y-3 border border-yellow-200 bg-yellow-50/95 dark:border-yellow-500/20 dark:bg-zinc-900/95 rounded-2xl ${
             weightRequestStatus === "pending" ||
@@ -965,10 +1027,17 @@ export default function Cart() {
                       {item.unitPrice}
                     </span>{" "}
                     {t("currency")}{" "}
-                    {item.sold_by === "weight" && item.weight_unit
-                      ? `${t("per")} ${item.weight_unit}`
+                    {item.sold_by === "weight" &&
+                    (item.weightUnit ?? item.weight_unit)
+                      ? `${t("per")} ${item.weightUnit ?? item.weight_unit}`
                       : t("perItem")}
                   </p>
+                  {item.requiresWeighing === true &&
+                    item.autoAcceptWeight !== true && (
+                    <span className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                      {t("needsWeighingBadge")}
+                    </span>
+                  )}
                   {(item.note ) && (
                     <p className="mt-1 inline-flex items-start gap-1 px-2 py-1 text-xs text-gray-600 bg-gray-50 rounded-lg dark:bg-zinc-800 dark:text-zinc-300">
                       <span className="font-semibold text-gray-500 dark:text-zinc-400">
@@ -977,13 +1046,16 @@ export default function Cart() {
                       <span>{item.note }</span>
                     </p>
                   )}
-                  {item.sold_by === "weight" && (
+                  {item.requiresWeighing === true &&
+                  item.autoAcceptWeight !== true ? (
                     <label className="mt-2 flex flex-col gap-1 text-xs font-semibold text-gray-600 dark:text-zinc-300">
                       <span>
                         {weightRequestStatus === "accepted"
                           ? t("confirmedWeight")
                           : t("requestedWeight")}
-                        {item.weight_unit ? ` (${item.weight_unit})` : ""}
+                        {(item.weightUnit ?? item.weight_unit)
+                          ? ` (${item.weightUnit ?? item.weight_unit})`
+                          : ""}
                       </span>
                       <input
                         type="number"
@@ -1004,6 +1076,7 @@ export default function Cart() {
                           if (event.key === "Enter") event.preventDefault();
                         }}
                         disabled={
+                          Boolean(item.locked) ||
                           item.allow_custom_weight === false ||
                           weightRequestStatus === "pending" ||
                           weightRequestStatus === "accepted" ||
@@ -1013,7 +1086,17 @@ export default function Cart() {
                         className="w-36 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 outline-none focus:border-yellow-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white disabled:opacity-60"
                       />
                     </label>
-                  )}
+                  ) : item.sold_by === "weight" &&
+                    item.autoAcceptWeight === true ? (
+                    <p className="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      {Number.isFinite(Number(item.finalWeight ?? item.weight))
+                        ? Number(item.finalWeight ?? item.weight).toFixed(3)
+                        : ""}
+                      {(item.weightUnit ?? item.weight_unit)
+                        ? ` ${item.weightUnit ?? item.weight_unit}`
+                        : ""}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -1025,7 +1108,8 @@ export default function Cart() {
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => handleRemoveItem(item.cartId)}
-                    className="p-1.5 text-gray-400 transition-all duration-300 rounded-lg bg-gray-50 hover:text-red-500 hover:bg-red-50 dark:bg-zinc-800 dark:hover:bg-red-500/10"
+                    disabled={Boolean(item.locked)}
+                    className="p-1.5 text-gray-400 transition-all duration-300 rounded-lg bg-gray-50 hover:text-red-500 hover:bg-red-50 dark:bg-zinc-800 dark:hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Trash2 size={16} />
                   </button>
@@ -1035,8 +1119,8 @@ export default function Cart() {
                       onClick={() =>
                         handleQuantityChange(item.cartId, item.quantity, -1)
                       }
-                      disabled={item.quantity <= 1}
-                      className="p-1.5 transition-all duration-300 rounded-lg bg-gray-50 hover:bg-gray-100 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-gray-700 dark:text-white disabled:opacity-50"
+                      disabled={Boolean(item.locked) || item.quantity <= 1}
+                      className="p-1.5 transition-all duration-300 rounded-lg bg-gray-50 hover:bg-gray-100 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-gray-700 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Minus size={14} />
                     </button>
@@ -1047,7 +1131,8 @@ export default function Cart() {
                       onClick={() =>
                         handleQuantityChange(item.cartId, item.quantity, 1)
                       }
-                      className="p-1.5 transition-all duration-300 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-gray-900"
+                      disabled={Boolean(item.locked)}
+                      className="p-1.5 transition-all duration-300 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Plus size={14} />
                     </button>
@@ -1065,17 +1150,36 @@ export default function Cart() {
           <h3 className="font-semibold">{t("orderSummary")}</h3>
         </div>
 
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100 dark:border-zinc-800">
-          <span className="text-gray-500 dark:text-zinc-400">
-            {t("subtotal")}
-          </span>
-          <span className="font-bold text-gray-900 dark:text-white">
-            {subtotalBeforeFirstOrderDiscount} {t("currency")}
-          </span>
-        </div>
+        {hasPriceChanges && (
+          <p className="p-3 mb-4 text-xs font-semibold border rounded-xl border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            {t("priceChangedWarning")}
+          </p>
+        )}
+
+        {originalSubtotal !== undefined && (
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-zinc-800">
+            <span className="text-gray-500 dark:text-zinc-400">
+              {t("subtotal")}
+            </span>
+            <span className="font-bold text-gray-900 dark:text-white">
+              {originalSubtotal} {t("currency")}
+            </span>
+          </div>
+        )}
+
+        {totalDiscountAmount > 0 && (
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-zinc-800">
+            <span className="text-gray-500 dark:text-zinc-400">
+              {t("totalDiscount")}
+            </span>
+            <span className="font-bold text-green-600 dark:text-green-500">
+              -{totalDiscountAmount} {t("currency")}
+            </span>
+          </div>
+        )}
 
         {hasFirstOrderDiscount && (
-          <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100 dark:border-zinc-800">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-zinc-800">
             <span className="text-gray-500 dark:text-zinc-400">
               {t("firstOrderDiscount")}
             </span>
@@ -1085,49 +1189,99 @@ export default function Cart() {
           </div>
         )}
 
+        {originalSubtotal === undefined && (
+          <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100 dark:border-zinc-800">
+            <span className="text-gray-500 dark:text-zinc-400">
+              {t("subtotal")}
+            </span>
+            <span className="font-bold text-gray-900 dark:text-white">
+              {subtotalValue} {t("currency")}
+            </span>
+          </div>
+        )}
+
+        {taxAmount > 0 && (
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-zinc-800">
+            <span className="text-gray-500 dark:text-zinc-400">
+              {t("tax") || (isRtl ? "الضريبة" : "Tax")}
+            </span>
+            <span className="font-bold text-gray-900 dark:text-white">
+              {taxAmount} {t("currency")}
+            </span>
+          </div>
+        )}
+
         <div className="flex items-center justify-between mb-6">
           <span className="text-lg font-bold text-gray-900 dark:text-white">
             {t("total")}
           </span>
           <span className="text-2xl font-black text-yellow-600 dark:text-yellow-500">
-            {totalPrice} {t("currency")}
+            {isEstimatedTotal ? `~ (${t("approximate")}) ` : ""}
+            {totalWithTax} {t("currency")}
           </span>
         </div>
 
-        <Link
-          href={buildLink("pay", restaurantName)}
-          onClick={(e) => {
-            if (!weightCheckoutReady) {
-              e.preventDefault();
-              toast.error(t("weightRequestMustBeAccepted"));
-              return;
+        {(cartRequiresWeighing || itemsNeedingWeightRequest.length > 0) &&
+        weightRequestStatus !== "accepted" ? (
+          <button
+            type="button"
+            onClick={handleSendWeightRequest}
+            disabled={
+              !weightRequestRestored ||
+              isSendingWeightRequest ||
+              isCancellingWeightRequest ||
+              weightRequestStatus === "pending"
             }
-            if (!isOpen) {
-              e.preventDefault(); // يمنع التنقل
-              alert(t("Restaurant is currently closed"));
-            }
-          }}
-          aria-disabled={!weightCheckoutReady || !isOpen}
-          className={`flex items-center justify-center gap-2 py-3 mt-6 text-base font-bold text-gray-900 rounded-xl transition-colors ${
-            isOpen && weightCheckoutReady
-              ? "bg-yellow-400 hover:bg-yellow-500"
-              : !isOpen
-                ? "bg-gray-300 cursor-not-allowed opacity-50 pointer-events-none"
-                : "bg-gray-300 cursor-not-allowed opacity-50"
-          }`}
-        >
-          <span>
-            {!weightCheckoutReady
-              ? t("weightRequestMustBeAccepted")
-              : isOpen
-                ? t("checkoutNow")
-                : t("closed")}
-          </span>
-          <ArrowLeft
-            size={20}
-            className={t("dir") === "ltr" ? "rotate-180" : ""}
-          />
-        </Link>
+            className="flex items-center justify-center w-full gap-2 py-3 mt-6 text-base font-bold text-gray-900 transition-colors bg-yellow-400 rounded-xl hover:bg-yellow-500 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span>
+              {isSendingWeightRequest
+                ? t("sendingWeightRequest")
+                : weightRequestStatus === "pending"
+                  ? t("weightRequestPending")
+                  : t("sendForWeighing")}
+            </span>
+          </button>
+        ) : (
+          <Link
+            href={buildLink("pay", restaurantName)}
+            onClick={(e) => {
+              if (!weightCheckoutReady) {
+                e.preventDefault();
+                toast.error(t("weightRequestMustBeAccepted"));
+                return;
+              }
+              if (cartCanCheckout === false || hasUnavailableItems) {
+                e.preventDefault();
+                return;
+              }
+              if (!isOpen) {
+                e.preventDefault(); // يمنع التنقل
+                alert(t("Restaurant is currently closed"));
+              }
+            }}
+            aria-disabled={checkoutDisabled}
+            className={`flex items-center justify-center gap-2 py-3 mt-6 text-base font-bold text-gray-900 rounded-xl transition-colors ${
+              !checkoutDisabled
+                ? "bg-yellow-400 hover:bg-yellow-500"
+                : !isOpen
+                  ? "bg-gray-300 cursor-not-allowed opacity-50 pointer-events-none"
+                  : "bg-gray-300 cursor-not-allowed opacity-50"
+            }`}
+          >
+            <span>
+              {!weightCheckoutReady
+                ? t("weightRequestMustBeAccepted")
+                : isOpen
+                  ? t("checkoutNow")
+                  : t("closed")}
+            </span>
+            <ArrowLeft
+              size={20}
+              className={t("dir") === "ltr" ? "rotate-180" : ""}
+            />
+          </Link>
+        )}
       </div>
 
       {/* Confirmation Modal */}

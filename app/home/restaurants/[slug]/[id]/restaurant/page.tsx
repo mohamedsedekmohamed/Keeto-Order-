@@ -26,6 +26,7 @@ import { useToken } from "@/context/TokenContext";
 import { useTenant } from "@/context/TenantContext";
 import { setRestaurantId } from "@/context/Restaurantid";
 import useGet, { getSharedRequest } from "@/app/hooks/useGet";
+import { appendFulfillmentParams, getFulfillment } from "@/lib/fulfillment";
 import { AnimatePresence } from "framer-motion";
 
 import LogoNav from "@/components/LogoNav";
@@ -126,9 +127,13 @@ export default function Restaurant() {
   const fetchCart = async () => {
     const requestedFor = restaurantName;
     try {
+      const cartQs = new URLSearchParams();
+      cartQs.set("orderSource", getOrderSource());
+      appendFulfillmentParams(cartQs, getFulfillment(requestedFor));
       const res = await getSharedRequest<CartApiResponse>(
-        `/api/user/cart?orderSource=${encodeURIComponent(getOrderSource())}`,
+        `/api/user/cart?${cartQs.toString()}`,
         getToken(requestedFor),
+        { noStore: true },
       );
       if (activeRestaurantRef.current !== requestedFor) return; // stale response, ignore
       const cartPayload = res?.data?.data?.data;

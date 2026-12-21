@@ -28,6 +28,10 @@ export interface CartItem {
   finalWeight?: string | number | null;
   weightRequestId?: string | null;
   weight_unit?: string | null;
+  weightUnit?: string | null;
+  autoAcceptWeight?: boolean;
+  requiresWeighing?: boolean;
+  locked?: boolean;
   variations: CartVariation[] | any[];
 }
 

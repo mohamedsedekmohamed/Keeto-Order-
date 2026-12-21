@@ -6,6 +6,10 @@ import api from "../../api/api";
 import { AxiosError, type AxiosResponse } from "axios";
 import { useToken } from "@/context/TokenContext";
 
+type UseGetOptions = {
+  noStore?: boolean;
+};
+
 type UseGetReturn<T> = {
   data: T | null;
   loading: boolean;
@@ -18,14 +22,21 @@ const inFlightGetRequests = new Map<string, Promise<AxiosResponse<unknown>>>();
 export function getSharedRequest<T>(
   url: string,
   token: string | null,
+  options?: UseGetOptions,
 ): Promise<AxiosResponse<T>> {
-  const key = JSON.stringify([token, url]);
+  const noStore = options?.noStore === true;
+  const key = JSON.stringify([token, url, noStore]);
   const existingRequest = inFlightGetRequests.get(key);
   if (existingRequest) {
     return existingRequest as Promise<AxiosResponse<T>>;
   }
 
-  const request = api.get<T>(url);
+  const request = noStore
+    ? api.get<T>(url, {
+        adapter: "fetch",
+        fetchOptions: { cache: "no-store" },
+      })
+    : api.get<T>(url);
   inFlightGetRequests.set(
     key,
     request as Promise<AxiosResponse<unknown>>,
@@ -41,7 +52,11 @@ export function getSharedRequest<T>(
 }
 
 // 1. Changed parameter type to string | null
-export default function useGet<T = any>(url: string | null): UseGetReturn<T> {
+export default function useGet<T = any>(
+  url: string | null,
+  options?: UseGetOptions,
+): UseGetReturn<T> {
+  const noStore = options?.noStore === true;
   const [data, setData] = useState<T | null>(null);
   // Only set loading to true initially if we actually have a URL to fetch
   const [loading, setLoading] = useState<boolean>(!!url);
@@ -61,7 +76,7 @@ export default function useGet<T = any>(url: string | null): UseGetReturn<T> {
 
     try {
       setLoading(true);
-      const res = await getSharedRequest<T>(url, token);
+      const res = await getSharedRequest<T>(url, token, { noStore });
       setData(res.data);
       setError(null);
     } catch (err) {
@@ -95,7 +110,7 @@ export default function useGet<T = any>(url: string | null): UseGetReturn<T> {
     } finally {
       setLoading(false);
     }
-  }, [token, url]);
+  }, [noStore, token, url]);
 
   useEffect(() => {
     if (!isReady || !url) return; // 3. Don't run if context isn't ready or url is null

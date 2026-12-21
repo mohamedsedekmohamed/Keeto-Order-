@@ -31,6 +31,8 @@ import {
   Variation,
   VariationOption,
   MenuCategory,
+  isAutoAcceptWeight,
+  useMenu,
   useRestaurant,
   useRestaurantSettings,
 } from "@/context/RestaurantContext";
@@ -38,6 +40,13 @@ import api from "@/api/api";
 import useDelete from "@/app/hooks/useDelete";
 import { useToken } from "@/context/TokenContext";
 import { cancelStoredWeightRequest } from "@/lib/weightRequest";
+import {
+  clearFulfillment,
+  getFulfillment,
+  getFulfillmentBody,
+  setFulfillment,
+  useFulfillment,
+} from "@/lib/fulfillment";
 
 interface DerivedSubCategory {
   id: string; // subcategory id OR "__no_sub__"
@@ -400,39 +409,41 @@ export default function RestaurantItms({
   // ask again on every add-to-cart. It's only reused when the stored
   // address/branch is still valid for the item being added — otherwise
   // it's discarded and the dialog asks again.
-  const fulfillmentStorageKey = `fulfillment_choice_${restaurantSlug}`;
+  const fulfillment = useFulfillment(restaurantSlug);
+  const { branchContext } = useMenu();
 
   const getStoredFulfillment = (): {
-    mode: "delivery" | "takeaway";
+    mode: "delivery" | "takeaway" | "dine_in";
     id: string;
   } | null => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = sessionStorage.getItem(fulfillmentStorageKey);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        (parsed.mode === "delivery" || parsed.mode === "takeaway") &&
-        typeof parsed.id === "string" &&
-        parsed.id
-      ) {
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
+    const f = getFulfillment(restaurantSlug);
+    if (f.serviceModule === "delivery" && f.addressId) {
+      return { mode: "delivery", id: f.addressId };
     }
+    if (
+      (f.serviceModule === "takeaway" || f.serviceModule === "dine_in") &&
+      f.branchId
+    ) {
+      return { mode: f.serviceModule, id: f.branchId };
+    }
+    return null;
   };
 
-  const setStoredFulfillment = (mode: "delivery" | "takeaway", id: string) => {
-    if (typeof window === "undefined" || !id) return;
-    sessionStorage.setItem(fulfillmentStorageKey, JSON.stringify({ mode, id }));
+  const setStoredFulfillment = (
+    mode: "delivery" | "takeaway" | "dine_in",
+    id: string,
+  ) => {
+    if (!id) return;
+    setFulfillment(
+      restaurantSlug,
+      mode === "delivery"
+        ? { serviceModule: "delivery", addressId: id }
+        : { serviceModule: mode, branchId: id },
+    );
   };
 
   const clearStoredFulfillment = () => {
-    if (typeof window === "undefined") return;
-    sessionStorage.removeItem(fulfillmentStorageKey);
+    clearFulfillment(restaurantSlug);
   };
 
   const { data: checkoutData, refetch: refetchCheckoutData } = useGet<any>(
@@ -461,14 +472,21 @@ export default function RestaurantItms({
     [allAddresses],
   );
 
-  // Exclude branches the selected item is unavailable at, and keep only
-  // active branches — this is what the "unavailableBranches" dialog exists
-  // to resolve, so a branch it's not available at should never be selectable.
+  // autoAcceptBranches only determines whether this weight item needs the
+  // fulfillment branch list. The rows themselves come from the select API.
   const availableBranches = useMemo(() => {
-    const unavailableIds: string[] = selectedItem?.unavailableBranches || [];
+    const hasAutoAcceptBranches =
+      (selectedItem?.autoAcceptBranches?.length ?? 0) > 0;
+    const unavailableIds =
+      selectedItem?.unavailableBranches?.map(
+        (branch: string | { id: string }) =>
+          typeof branch === "string" ? branch : branch.id,
+      ) || [];
+
     return (selectData?.branches || []).filter(
       (branch: any) =>
-        branch.status === "active" && !unavailableIds.includes(branch.id),
+        branch.status === "active" &&
+        (hasAutoAcceptBranches || !unavailableIds.includes(branch.id)),
     );
   }, [selectData, selectedItem]);
 
@@ -1041,6 +1059,7 @@ export default function RestaurantItms({
       addons,
       note: "",
       ...(food.sold_by === "weight" ? { weight: Number(sel.weight) } : {}),
+      ...getFulfillmentBody(getFulfillment(restaurantSlug)),
     };
 
     try {
@@ -1151,7 +1170,13 @@ export default function RestaurantItms({
       },
     );
 
-    // addressId / branchId are sent inside the cart body itself.
+    // serviceModule + addressId / branchId are sent inside the cart body (ID rule).
+    const explicitFulfillment = fulfillmentData.addressId
+      ? { serviceModule: "delivery" as const, addressId: fulfillmentData.addressId }
+      : fulfillmentData.branchId
+        ? { serviceModule: "takeaway" as const, branchId: fulfillmentData.branchId }
+        : getFulfillmentBody(getFulfillment(restaurantSlug));
+
     const payload = {
       foodId: selectedItem.id,
       quantity,
@@ -1161,7 +1186,7 @@ export default function RestaurantItms({
       ...(selectedItem.sold_by === "weight"
         ? { weight: Number(selectedWeight) }
         : {}),
-      ...fulfillmentData,
+      ...explicitFulfillment,
     };
 
     try {
@@ -1259,10 +1284,11 @@ export default function RestaurantItms({
       return;
     }
 
-    if (
-      selectedItem.unavailableBranches &&
-      selectedItem.unavailableBranches.length > 0
-    ) {
+    const requiresFulfillmentSelection =
+      (selectedItem.unavailableBranches?.length ?? 0) > 0 ||
+      (selectedItem.autoAcceptBranches?.length ?? 0) > 0;
+
+    if (requiresFulfillmentSelection) {
       // Try to reuse a previously chosen address/branch instead of
       // asking again — but only if it's still valid for THIS item
       // (i.e. still deliverable / still an active branch it's sold at).
@@ -1643,29 +1669,42 @@ export default function RestaurantItms({
         </div>
 
         {/* ── FOOD ITEM MODAL ── */}
-        {selectedItem && (
-          <AddToCartDialog
-            item={selectedItem}
-            isRtl={isRtl}
-            selectedOptions={selectedOptions}
-            selectedOptionAddonIds={selectedOptionAddonIds}
-            selectedAddons={selectedAddons}
-            quantity={quantity}
-            weight={selectedWeight}
-            note={note}
-            totalPrice={calculateTotalPrice()}
-            loading={loading}
-            addToCartLabel={t("addToCart")}
-            onClose={() => setSelectedItem(null)}
-            onSelectVariation={handleOptionSelect}
-            onToggleOptionAddon={handleOptionAddonToggle}
-            onToggleAddon={handleAddonToggle}
-            onQuantityChange={setQuantity}
-            onWeightChange={setSelectedWeight}
-            onNoteChange={setNote}
-            onSubmit={handleAddToCartSubmit}
-          />
-        )}
+        {selectedItem && (() => {
+          const itemAutoAccept = isAutoAcceptWeight(
+            selectedItem,
+            branchContext,
+            fulfillment,
+          );
+          return (
+            <AddToCartDialog
+              item={selectedItem}
+              isRtl={isRtl}
+              selectedOptions={selectedOptions}
+              selectedOptionAddonIds={selectedOptionAddonIds}
+              selectedAddons={selectedAddons}
+              quantity={quantity}
+              weight={selectedWeight}
+              note={note}
+              totalPrice={calculateTotalPrice()}
+              loading={loading}
+              addToCartLabel={t("addToCart")}
+              isAutoAcceptWeight={itemAutoAccept}
+              weightPriceHint={
+                itemAutoAccept
+                  ? t("weightAutoAcceptHint")
+                  : t("weightEstimatedHint")
+              }
+              onClose={() => setSelectedItem(null)}
+              onSelectVariation={handleOptionSelect}
+              onToggleOptionAddon={handleOptionAddonToggle}
+              onToggleAddon={handleAddonToggle}
+              onQuantityChange={setQuantity}
+              onWeightChange={setSelectedWeight}
+              onNoteChange={setNote}
+              onSubmit={handleAddToCartSubmit}
+            />
+          );
+        })()}
 
         <CartConflictDialog
           isOpen={showConflictDialog}

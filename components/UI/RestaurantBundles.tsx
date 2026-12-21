@@ -27,6 +27,7 @@ import { clearCartLocal } from "@/redux/cartSlice";
 import { normalizeLang, localizedField, toImageSrc } from "@/lib/Localization";
 import { AnimatePresence, motion } from "framer-motion";
 import { cancelStoredWeightRequest } from "@/lib/weightRequest";
+import { getFulfillment, getFulfillmentBody } from "@/lib/fulfillment";
 
 // ─────────────────────────────────────────────
 // Type Definitions
@@ -229,29 +230,7 @@ export default function RestaurantBundles({
   const [showConflictDialog, setShowConflictDialog] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<any>(null);
 
-  const fulfillmentStorageKey = `fulfillment_choice_${restaurantSlug}`;
-  const getStoredFulfillment = (): {
-    mode: "delivery" | "takeaway";
-    id: string;
-  } | null => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = sessionStorage.getItem(fulfillmentStorageKey);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        (parsed.mode === "delivery" || parsed.mode === "takeaway") &&
-        typeof parsed.id === "string" &&
-        parsed.id
-      ) {
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  const getStoredFulfillment = () => getFulfillment(restaurantSlug);
 
   // Open modal and fetch bundle by ID: GET /api/user/bundles/{bundleId}?restaurantId=${restaurantId}
   const handleOpenBundle = async (bundle: BundleItem) => {
@@ -338,13 +317,8 @@ export default function RestaurantBundles({
     }
     if (!selectedBundle) return;
 
-    // Check stored fulfillment (delivery address or branch)
-    const stored = getStoredFulfillment();
-    const fulfillmentData: { addressId?: string; branchId?: string } = {};
-    if (stored) {
-      if (stored.mode === "delivery") fulfillmentData.addressId = stored.id;
-      if (stored.mode === "takeaway") fulfillmentData.branchId = stored.id;
-    }
+    // Check stored fulfillment (delivery address or branch) via ID rule
+    const fulfillmentData = getFulfillmentBody(getStoredFulfillment());
 
     // Send offerId in query param AND payload (omitting foodId as requested)
     const payload = {
