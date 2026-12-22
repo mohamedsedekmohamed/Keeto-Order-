@@ -37,6 +37,7 @@ export interface RestaurantSettings {
   text_second_color?: string;
   productView?: string;
   instantOrder?: boolean | string;
+  metaPixelId?: string;
   orderNowSetting?: OrderNowSetting;
   [key: string]: any;
 }
@@ -58,6 +59,7 @@ export interface RestaurantSettingsContextType {
   textFirstColor: string;
   textSecondColor: string;
   productView: string;
+  metaPixelId: string;
   isLoading: boolean;
   instantOrder: boolean;
   error: string | null;
@@ -278,6 +280,10 @@ export function RestaurantSettingsProvider({
   }, [activeRestaurantId, fetchSettings]);
 
   const productView = settings?.productView ?? "";
+  const metaPixelId =
+    typeof settings?.metaPixelId === "string"
+      ? settings.metaPixelId.trim()
+      : "";
   const rawInstantOrder = settings?.instantOrder;
   const instantOrder =
     typeof rawInstantOrder === "string"
@@ -294,6 +300,7 @@ export function RestaurantSettingsProvider({
       textFirstColor: firstTextColor,
       textSecondColor: secondTextColor,
       productView,
+      metaPixelId,
       instantOrder,
       isLoading,
       error,
@@ -307,6 +314,7 @@ export function RestaurantSettingsProvider({
       firstTextColor,
       secondTextColor,
       productView,
+      metaPixelId,
       instantOrder,
       isLoading,
       error,
@@ -335,6 +343,7 @@ export function useRestaurantSettings() {
       textFirstColor: DEFAULT_FIRST_TEXT_COLOR,
       textSecondColor: DEFAULT_FIRST_TEXT_COLOR,
       productView: "",
+      metaPixelId: "",
       instantOrder: false,
       isLoading: false,
       error: null,

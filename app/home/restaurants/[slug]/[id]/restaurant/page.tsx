@@ -34,6 +34,7 @@ import NewKeetaLogo from "@/public/PicWhite.jpeg";
 import FulfillmentSelectDialog, {
   getFulfillmentFromSession,
 } from "@/components/UI/FulfillmentSelectDialog";
+import MetaPixel from "@/components/MetaPixel";
 import { normalizeLang, localizedField, toImageSrc } from "@/lib/Localization";
 
 // ─────────────────────────────────────────────
@@ -176,6 +177,7 @@ export default function Restaurant() {
     textFirstColor,
     productView,
     instantOrder,
+    metaPixelId,
     isLoading: settingsLoading,
   } = useRestaurantSettings();
 
@@ -334,6 +336,7 @@ export default function Restaurant() {
 
   return (
     <div className="relative w-full min-h-screen pb-24 font-sans bg-white dark:bg-black">
+      <MetaPixel key={restaurant.id} pixelId={metaPixelId} />
       <AnimatePresence>
         {showFulfillmentDialog && restaurant?.id && (
           <FulfillmentSelectDialog
