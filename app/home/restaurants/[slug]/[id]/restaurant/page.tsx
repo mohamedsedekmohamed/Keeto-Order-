@@ -3,7 +3,9 @@
 import RestaurantCard, {
   getLinkAction,
   LinkAction,
+  PromoCodeLinkData,
 } from "@/components/UI/RestaurantCard";
+import PromoCodePopup from "@/components/UI/PromoCodePopup";
 import RestaurantHeader from "@/components/UI/RestaurantHeader";
 import RestaurantItms from "@/components/UI/RestaurantItms";
 import RestaurantOffers from "@/components/UI/Restaurantoffers";
@@ -228,6 +230,8 @@ export default function Restaurant() {
   // Asks RestaurantItms / RestaurantOffers to scroll to a subcategory,
   // product or discount
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
+  const [activePromoCode, setActivePromoCode] =
+    useState<PromoCodeLinkData | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" || !activePopup) return;
@@ -251,6 +255,10 @@ export default function Restaurant() {
   const handleLinkAction = (action: LinkAction) => {
     if (action.kind === "link") {
       window.location.assign(action.href); // same tab
+      return;
+    }
+    if (action.kind === "promocode") {
+      setActivePromoCode(action.promo);
       return;
     }
     // subcategory / product → RestaurantItms, discount → RestaurantOffers
@@ -489,6 +497,19 @@ export default function Restaurant() {
             </div>
           </div>
         </div>
+      )}
+
+      {activePromoCode && (
+        <PromoCodePopup
+          promo={activePromoCode}
+          restaurantName={
+            localizedField(restaurant, "name", lang) || restaurant.name
+          }
+          restaurantLogo={restaurant.logo}
+          primaryColor={firstColor}
+          primaryTextColor={textFirstColor}
+          onClose={() => setActivePromoCode(null)}
+        />
       )}
 
       <AnimatePresence>

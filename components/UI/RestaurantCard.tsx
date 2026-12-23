@@ -22,20 +22,38 @@ import { useLanguage } from "../../context/LanguageContext";
 import { getRestaurantId } from "@/context/Restaurantid";
 
 /* ---------------- LINK ACTION (shared with the page's promo popup) ---------------- */
+export interface PromoCodeLinkData {
+  id: string;
+  code: string;
+  name?: string;
+  nameAr?: string;
+  nameFr?: string;
+  discountType?: string;
+  discountValue?: string | number;
+  maxDiscount?: string | number | null;
+  minOrderAmount?: string | number | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  isActive?: boolean;
+}
+
 export interface LinkSource {
-  // "link" | "subcategory" | "product" | "discount" (or null)
+  // "link" | "subcategory" | "product" | "discount" | "promocode" (or null)
   linkType: string | null;
   link: string | null;
-  linkData: { id: string } | null;
+  promocodeId?: string | null;
+  linkData: ({ id: string } & Partial<PromoCodeLinkData>) | null;
 }
 
 export type LinkAction =
   | { kind: "link"; href: string }
-  | { kind: "focus"; type: "subcategory" | "product" | "discount"; id: string };
+  | { kind: "focus"; type: "subcategory" | "product" | "discount"; id: string }
+  | { kind: "promocode"; promo: PromoCodeLinkData };
 
 // What should happen when an image with a link is clicked?
 // 1) `link` present → open it in the same tab
-// 2) otherwise      → scroll to the subcategory / product / discount whose
+// 2) `linkType === "promocode"` with `linkData.code` → open promo code copy popup
+// 3) otherwise      → scroll to the subcategory / product / discount whose
 //                     id is in `linkData.id`
 // Returns null when there is no destination (then the image isn't clickable).
 export function getLinkAction(source: LinkSource): LinkAction | null {
@@ -47,8 +65,12 @@ export function getLinkAction(source: LinkSource): LinkAction | null {
     return { kind: "link", href };
   }
 
-  const id = source.linkData?.id;
   const type = source.linkType;
+  if (type === "promocode" && source.linkData?.code) {
+    return { kind: "promocode", promo: source.linkData as PromoCodeLinkData };
+  }
+
+  const id = source.linkData?.id;
   if (
     id &&
     (type === "subcategory" || type === "product" || type === "discount")
@@ -75,10 +97,11 @@ interface SliderImage {
   createdAt: string;
   updatedAt: string;
   periorty: number;
-  // "link" | "subcategory" | "product" | "discount" (or null)
+  // "link" | "subcategory" | "product" | "discount" | "promocode" (or null)
   linkType: string | null;
   link: string | null;
-  linkData: { id: string } | null;
+  promocodeId?: string | null;
+  linkData: ({ id: string } & Partial<PromoCodeLinkData>) | null;
 }
 
 interface Branch {
