@@ -20,6 +20,8 @@ import {
 import toast from "react-hot-toast";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToken } from "@/context/TokenContext";
+import { useRestaurantSettings } from "@/context/RestaurantSettingsContext";
+import { trackMetaEvent } from "@/lib/metaPixel";
 import useGet from "@/app/hooks/useGet";
 import api from "@/api/api";
 import { useAppDispatch } from "@/redux/hooks";
@@ -158,6 +160,7 @@ export default function RestaurantBundles({
   const isRTL = lang === "ar";
   const { getToken } = useToken();
   const token = getToken(restaurantSlug);
+  const { metaPixelId } = useRestaurantSettings();
   const dispatch = useAppDispatch();
   const { data: profileResponse } = useGet<ProfileResponse>(
     token ? "/api/user/profile" : null,
@@ -293,6 +296,13 @@ export default function RestaurantBundles({
       setShowConflictDialog(false);
       setPendingPayload(null);
       toast.success(t("addedToCart") || "Item added to cart successfully!");
+      trackMetaEvent(metaPixelId, "AddToCart", {
+        content_ids: [selectedBundle.id],
+        content_type: "product_group",
+        num_items: pendingPayload.quantity ?? quantity,
+        value: Number(selectedBundle.price || 0) * (pendingPayload.quantity ?? quantity),
+        currency: "EGP",
+      });
       onCartUpdated?.();
       handleCloseModal();
     } catch (error) {
@@ -343,6 +353,13 @@ export default function RestaurantBundles({
       localStorage.setItem("cart-expiry", newExpiry.toString());
 
       toast.success(t("addedToCart") || "Item added to cart successfully!");
+      trackMetaEvent(metaPixelId, "AddToCart", {
+        content_ids: [selectedBundle.id],
+        content_type: "product_group",
+        num_items: quantity,
+        value: Number(selectedBundle.price || 0) * quantity,
+        currency: "EGP",
+      });
       onCartUpdated?.();
       handleCloseModal();
     } catch (error: any) {

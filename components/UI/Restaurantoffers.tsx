@@ -19,6 +19,8 @@ import {
 import toast from "react-hot-toast";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToken } from "@/context/TokenContext";
+import { useRestaurantSettings } from "@/context/RestaurantSettingsContext";
+import { trackMetaEvent } from "@/lib/metaPixel";
 import useGet from "@/app/hooks/useGet";
 import api from "@/api/api";
 import { useAppDispatch } from "@/redux/hooks";
@@ -228,6 +230,7 @@ export default function RestaurantOffers({
   const lang = normalizeLang(language);
   const { getToken } = useToken();
   const token = getToken(restaurantSlug);
+  const { metaPixelId } = useRestaurantSettings();
   const dispatch = useAppDispatch();
   const { data: profileResponse } = useGet<ProfileResponse>(
     token ? "/api/user/profile" : null,
@@ -500,6 +503,17 @@ export default function RestaurantOffers({
 
       setShowConflictDialog(false);
       setPendingCartPayload(null);
+      if (pendingCartPayload.foodId) {
+        trackMetaEvent(metaPixelId, "AddToCart", {
+          content_ids: [pendingCartPayload.foodId],
+          content_type: "product",
+          num_items: pendingCartPayload.quantity ?? 1,
+          value:
+            Number(pendingCartPayload.discountPrice || 0) *
+            (pendingCartPayload.quantity ?? 1),
+          currency: "EGP",
+        });
+      }
       onCartUpdated?.();
       setSelectedOffer(null);
       setShowFulfillmentDialog(false);
@@ -602,6 +616,13 @@ export default function RestaurantOffers({
       setFulfillmentMode(null);
       setSelectedFulfillmentId("");
       setFormError(null);
+      trackMetaEvent(metaPixelId, "AddToCart", {
+        content_ids: [selectedOffer.id],
+        content_type: "product",
+        num_items: quantity,
+        value: Number(selectedOffer.discountPrice || 0) * quantity,
+        currency: "EGP",
+      });
       onCartUpdated?.();
 
       if (fulfillmentData.addressId) {

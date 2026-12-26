@@ -40,6 +40,7 @@ import api from "@/api/api";
 import useDelete from "@/app/hooks/useDelete";
 import { useToken } from "@/context/TokenContext";
 import { cancelStoredWeightRequest } from "@/lib/weightRequest";
+import { trackMetaEvent } from "@/lib/metaPixel";
 import {
   clearFulfillment,
   getFulfillment,
@@ -107,7 +108,7 @@ export default function RestaurantItms({
 
   // ── Restaurant context ────────────────────────────────────────────
   const { restaurant } = useRestaurant();
-  const { firstColor, textFirstColor } = useRestaurantSettings();
+  const { firstColor, textFirstColor, metaPixelId } = useRestaurantSettings();
 
   // ── Auth ──────────────────────────────────────────────────────────
   const { getToken } = useToken();
@@ -1072,6 +1073,13 @@ export default function RestaurantItms({
       localStorage.setItem("cart-expiry", newExpiry.toString());
 
       toast.success(t("addedToCart"));
+      trackMetaEvent(metaPixelId, "AddToCart", {
+        content_ids: [food.id],
+        content_type: "product",
+        num_items: sel.quantity,
+        value: Number(getEffectivePrice(food)) * sel.quantity,
+        currency: "EGP",
+      });
       onCartUpdated();
 
       // Reset this item's picks back to defaults but keep the upselling
@@ -1199,6 +1207,13 @@ export default function RestaurantItms({
       localStorage.setItem("cart-expiry", newExpiry.toString());
 
       toast.success(t("addedToCart"));
+      trackMetaEvent(metaPixelId, "AddToCart", {
+        content_ids: [selectedItem.id],
+        content_type: "product",
+        num_items: quantity,
+        value: Number(calculateTotalPrice()),
+        currency: "EGP",
+      });
       onCartUpdated();
 
       // Remember this address/branch choice so the fulfillment dialog

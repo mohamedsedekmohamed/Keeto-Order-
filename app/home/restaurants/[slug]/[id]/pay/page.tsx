@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useLanguage } from "../../../../../../context/LanguageContext";
-import { useMenu } from "@/context/RestaurantContext";
+import { useMenu, useRestaurantSettings } from "@/context/RestaurantContext";
+import { trackMetaEvent } from "@/lib/metaPixel";
 import {
   appendFulfillmentParams,
   getFulfillment,
@@ -134,6 +135,8 @@ export default function Checkout() {
   const canDeliveryNow: boolean = scheduleData?.canDeliveryNow ?? true;
   const canTakeawayNow: boolean = scheduleData?.canTakeawayNow ?? true;
   const canDineInNow: boolean = scheduleData?.canDineInNow ?? true;
+  const { metaPixelId } = useRestaurantSettings();
+  const initiateCheckoutTrackedRef = useRef(false);
 
   const getOrderSource = () => {
     if (typeof window !== "undefined") {
@@ -522,6 +525,32 @@ export default function Checkout() {
   }, [subtotal, deliveryFee, serviceFee, couponDiscount]);
 
   useEffect(() => {
+    if (
+      initiateCheckoutTrackedRef.current ||
+      !metaPixelId ||
+      isLoadingCart ||
+      cartItems.length === 0
+    ) {
+      return;
+    }
+    initiateCheckoutTrackedRef.current = true;
+    const contentIds = cartItems
+      .map((item) => item.foodId || item.id)
+      .filter(Boolean);
+    const numItems = cartItems.reduce(
+      (sum, item) => sum + (Number(item.quantity) || 1),
+      0,
+    );
+    trackMetaEvent(metaPixelId, "InitiateCheckout", {
+      content_ids: contentIds,
+      content_type: "product",
+      num_items: numItems,
+      value: Number(total) || Number(subtotal) || 0,
+      currency: "EGP",
+    });
+  }, [cartItems, isLoadingCart, metaPixelId, subtotal, total]);
+
+  useEffect(() => {
     // Tracks whether this same effect run already picked an address/branch,
     // so the fallback default logic below doesn't fire a second, later
     // setSelectedAddress/setSelectedBranch call that would clobber a
@@ -753,6 +782,31 @@ export default function Checkout() {
         window.location.href = sessionUrl;
         return;
       }
+
+      const contentIds = cartItems
+        .map((item) => item.foodId || item.id)
+        .filter(Boolean);
+      const numItems = cartItems.reduce(
+        (sum, item) => sum + (Number(item.quantity) || 1),
+        0,
+      );
+      const orderEventId =
+        result?.order?.id ||
+        result?.orderId ||
+        result?.id ||
+        payload.idempotencyKey;
+      trackMetaEvent(
+        metaPixelId,
+        "Purchase",
+        {
+          content_ids: contentIds,
+          content_type: "product",
+          num_items: numItems,
+          value: Number(result?.totalAmount ?? result?.total ?? total) || 0,
+          currency: "EGP",
+        },
+        orderEventId,
+      );
 
       toast.success(t("orderSuccess"));
       router.push(
